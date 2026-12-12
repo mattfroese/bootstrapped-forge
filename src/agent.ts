@@ -9,6 +9,7 @@ import { closure, closureCeiling, coverage, loadBenchmarks, loadBom, loadCapabil
 import { totals, topupDue, incomeBySource } from './ledger.ts';
 import { budgetBreakdown, sharesFrom } from './procurement.ts';
 import { pendingScripts } from './media/milestone.ts';
+import { loopMetrics } from './metrics.ts';
 
 /** Shared state every agent sees, written to workspace/context.json before each turn. */
 export function buildContext(db: DB, cfg: ForgeConfig, printer: unknown, agent: string) {
@@ -43,6 +44,15 @@ export function buildContext(db: DB, cfg: ForgeConfig, printer: unknown, agent: 
       currency: cfg.currency,
     },
     procurement_limits: cfg.procurement,
+    // The analyst gets the loop's own performance numbers (others don't need the tokens).
+    ...(agent === 'analyst' ? {
+      loop_metrics: { last_30_days: loopMetrics(db, cfg, 30), last_7_days: loopMetrics(db, cfg, 7) },
+      process_changes: db.prepare(`SELECT e.id, e.ts, e.data,
+          (SELECT kind FROM events r WHERE r.ref = CAST(e.id AS TEXT) AND r.kind IN ('process_change.done','process_change.rejected') LIMIT 1) AS outcome
+        FROM events e WHERE e.kind = 'process_change' ORDER BY e.id DESC LIMIT 20`).all(),
+      agent_config: cfg.agents,
+      loop_config: cfg.loop,
+    } : {}),
     episodes_needing_scripts: pendingScripts().map(d => path.relative(p('workspace'), d)),
   };
 }

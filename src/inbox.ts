@@ -14,8 +14,12 @@ type Proposal =
   | { type: 'verify_request'; capability: string; evidence: string }
   | { type: 'need'; goal?: string; what: string; spec: string; qty: number; by_when?: string; why_not_make: string }
   | { type: 'publish_request'; kind: 'video' | 'short' | 'community_post' | 'makerworld' | 'blog'; folder: string; title: string; notes?: string }
+  | { type: 'process_change'; target: string; summary: string; rationale: string; expected_effect: string; details_file: string }
   | { type: 'question'; text: string }
   | { type: 'lesson'; text: string };
+
+// Safety files are never changed through a process proposal; raise them with Matt as a question.
+const PROTECTED_TARGETS = /policy\.md|watchdog\.yaml|src[\\/]watchdog|src[\\/]pin/i;
 
 /** Resolve a workspace-relative path and refuse anything that escapes workspace/. */
 function inWorkspace(rel: string): string {
@@ -61,6 +65,14 @@ async function handle(db: DB, cfg: ForgeConfig, agent: string, prop: Proposal): 
       await notify(topic, `Bootstrapped: ready to publish (${prop.kind})`, `${prop.title}\nworkspace/${prop.folder}\n${prop.notes ?? ''}\n\nNothing is published until you do it.`, 3);
       return `publish request queued for you: ${prop.title}`;
     }
+    case 'process_change': {
+      if (!prop.target || !prop.summary || !prop.details_file) throw new Error('process_change needs target, summary, details_file');
+      if (PROTECTED_TARGETS.test(prop.target)) throw new Error(`${prop.target} is a safety file; ask Matt with a question instead`);
+      if (!fs.existsSync(inWorkspace(prop.details_file))) throw new Error(`details_file not found: ${prop.details_file}`);
+      logEvent(db, 'process_change', agent, prop);
+      await notify(topic, `Bootstrapped: process improvement proposed`, `${prop.summary}\nTarget: ${prop.target}\nExpected: ${prop.expected_effect}\n\nnpm run forge -- improvements`, 3);
+      return `process change proposed (waiting on Matt): ${prop.summary}`;
+    }
     case 'question':
       logEvent(db, 'question', agent, { text: prop.text });
       await notify(topic, `Bootstrapped: ${agent} has a question`, prop.text, 3);
@@ -94,6 +106,7 @@ export async function processInbox(db: DB, cfg: ForgeConfig): Promise<string[]> 
         const flagged = screenText(JSON.stringify(prop));
         if (flagged) throw new Error(`blocked by policy screen ("${flagged}")`);
         outcome = await handle(db, cfg, agent, prop);
+        logEvent(db, 'proposal.accepted', `${agent}/${f}`, { type: prop.type });
       } catch (e) {
         outcome = `rejected: ${(e as Error).message}`;
         logEvent(db, 'proposal.rejected', `${agent}/${f}`, { error: (e as Error).message });

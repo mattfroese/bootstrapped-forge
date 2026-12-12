@@ -39,6 +39,11 @@ agents:
     interval_minutes: 1440
     proposals: [publish_request, question, lesson]
     extra_tools: []
+  analyst:       # weekly retro on the loop itself: finds the bottleneck, proposes process changes
+    prompt: prompts/analyst.md
+    interval_minutes: 10080
+    proposals: [process_change, question, lesson]
+    extra_tools: []
   researcher:    # reads papers and open-source humanoids, writes design notes the engineer uses
     prompt: prompts/researcher.md
     interval_minutes: 1440

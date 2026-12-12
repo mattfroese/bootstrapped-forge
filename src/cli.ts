@@ -27,6 +27,9 @@ const HELP = `Bootstrapped forge
   tick                       run one loop iteration and exit
   agent <name>               run one turn of engineer | quartermaster | producer | researcher now
   budget                     budget bank available right now
+  metrics [days]             loop health: velocity, failures, agent usefulness, waits on you
+  improvements               process changes the analyst proposed
+  improvements done|reject <id>   record what you did with one
   site [build]               rebuild the public status page (site/dist/index.html)
   site deploy                rebuild and push to GitHub Pages now
   site drafts                list update posts the reporter drafted
@@ -142,6 +145,32 @@ async function main() {
       fs.mkdirSync(path.dirname(s.EPISODES()), { recursive: true });
       fs.writeFileSync(s.EPISODES(), JSON.stringify(list, null, 2));
       console.log(`added; ${s.buildSite(db, cfg).file} rebuilt`);
+      break;
+    }
+    case 'metrics': {
+      const { loopMetrics } = await import('./metrics.ts');
+      console.log(JSON.stringify(loopMetrics(db, cfg, Number(args[0] ?? 30)), null, 2));
+      break;
+    }
+    case 'improvements': {
+      // Process changes the analyst proposed. done/reject records the outcome so the next
+      // retro can check whether the change helped.
+      const [sub, idArg] = args;
+      if (sub === 'done' || sub === 'reject') {
+        const id = Number(idArg);
+        if (!db.prepare(`SELECT 1 FROM events WHERE id = ? AND kind = 'process_change'`).get(id)) throw new Error(`no process change #${idArg}`);
+        logEvent(db, sub === 'done' ? 'process_change.done' : 'process_change.rejected', String(id));
+        console.log(`process change #${id} marked ${sub === 'done' ? 'done' : 'rejected'}`);
+        break;
+      }
+      const rows = db.prepare(`SELECT e.id, e.ts, e.data,
+          (SELECT kind FROM events r WHERE r.ref = CAST(e.id AS TEXT) AND r.kind IN ('process_change.done','process_change.rejected') LIMIT 1) AS outcome
+        FROM events e WHERE e.kind = 'process_change' ORDER BY e.id DESC LIMIT 20`).all() as { id: number; ts: string; data: string; outcome: string | null }[];
+      if (!rows.length) console.log('no process changes proposed yet');
+      for (const r of rows) {
+        const d = JSON.parse(r.data);
+        console.log(`#${r.id} [${r.outcome?.split('.')[1] ?? 'open'}] ${r.ts.slice(0, 10)} ${d.summary}\n    target: ${d.target} · expected: ${d.expected_effect}\n    details: workspace/${d.details_file}`);
+      }
       break;
     }
     case 'budget': {

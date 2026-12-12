@@ -31,7 +31,7 @@ export interface ProcurementConfig {
   categories: string[];
 }
 
-export type ProposalType = 'print_job' | 'purchase' | 'verify_request' | 'need' | 'publish_request' | 'question' | 'lesson';
+export type ProposalType = 'print_job' | 'purchase' | 'verify_request' | 'need' | 'publish_request' | 'process_change' | 'question' | 'lesson';
 
 export interface AgentRole {
   prompt: string;

@@ -94,6 +94,47 @@ test('donations add to a funded pool the rollover cap never touches', async () =
   assert.deepEqual(budgetBreakdown(db, P, new Date(2026, 11, 31), shares), { base: 0, funded: 40_000, available: 40_000 });
 });
 
+test('loop metrics: agent acceptance, print failure rate, waits on Matt', async () => {
+  const { loopMetrics } = await import('../src/metrics.ts');
+  const cfg = loadConfig();
+  const db = openDb(':memory:');
+  const ev = (kind: string, ref: string | null, data: object | null = null, ago = '-1 hours') =>
+    db.prepare(`INSERT INTO events(ts, kind, ref, data) VALUES (datetime('now', ?), ?, ?, ?)`).run(ago, kind, ref, data && JSON.stringify(data));
+  ev('agent.start', 'engineer', null, '-3 hours');
+  ev('agent.summary', 'engineer', { summary: 'x' }, '-2 hours');
+  ev('proposal.accepted', 'engineer/a.json', { type: 'print_job' });
+  ev('proposal.rejected', 'engineer/b.json', { error: 'queue full (3)' });
+  ev('verify.requested', 'remote_control', { evidence: 'e' }, '-10 hours');
+  ev('capability.verified', 'remote_control', null, '-4 hours');
+  db.prepare(`INSERT INTO jobs(name, station, file, status, created, started, finished) VALUES
+    ('a','a1','f','done', datetime('now','-5 hours'), datetime('now','-4 hours'), datetime('now','-2 hours')),
+    ('b','a1','f','failed', datetime('now','-5 hours'), datetime('now','-3 hours'), datetime('now','-1 hours'))`).run();
+  const m = loopMetrics(db, cfg, 7);
+  assert.equal(m.agents.engineer.turns, 1);
+  assert.equal(m.agents.engineer.median_turn_min, 60);
+  assert.equal(m.agents.engineer.accepted, 1);
+  assert.deepEqual(m.agents.engineer.rejections, ['queue full (3)']);
+  assert.equal(m.printing.failure_rate, 0.5);
+  assert.equal(m.waiting_on_matt.median_verify_wait_h, 6);
+});
+
+test('analyst cannot target safety files with a process change', async () => {
+  const fs = await import('node:fs');
+  const { p } = await import('../src/config.ts');
+  const { processInbox } = await import('../src/inbox.ts');
+  const cfg = loadConfig();
+  const db = openDb(':memory:');
+  const dir = p('workspace', 'inbox', 'analyst');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = `${dir}/zz-test-${Date.now()}.json`;
+  fs.writeFileSync(file, JSON.stringify({ type: 'process_change', target: 'config/watchdog.yaml', summary: 's', rationale: 'r', expected_effect: 'e', details_file: 'board.md' }));
+  const out = await processInbox(db, cfg);
+  assert.ok(out.some(l => l.includes('safety file')), out.join('\n'));
+  // tidy up the processed copy so the test leaves no trace
+  const done = p('workspace', 'inbox', 'processed', 'analyst');
+  for (const f of fs.readdirSync(done).filter(n => n.includes('zz-test-'))) fs.rmSync(`${done}/${f}`);
+});
+
 test('shipped config: $100/month CAD, Canadian vendors allowlisted, every agent has a prompt', async () => {
   const cfg = loadConfig();
   assert.equal(cfg.procurement.monthly_budget, 100);
