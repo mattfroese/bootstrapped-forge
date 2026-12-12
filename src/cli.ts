@@ -28,6 +28,11 @@ const HELP = `Bootstrapped forge
   agent <name>               run one turn of engineer | quartermaster | producer | researcher now
   budget                     budget bank available right now
   metrics [days]             loop health: velocity, failures, agent usefulness, waits on you
+  earnings                   income by source/month, per-1,000-views, self-funded share
+  youtube auth               one-time sign-in so the loop can read channel analytics daily
+  youtube sync [days]        pull analytics now
+  youtube import <csv>       import YouTube Studio "Table data.csv" (adds impressions + CTR)
+  youtube [summary]          what the analyst sees about the channel
   improvements               process changes the analyst proposed
   improvements done|reject <id>   record what you did with one
   site [build]               rebuild the public status page (site/dist/index.html)
@@ -145,6 +150,23 @@ async function main() {
       fs.mkdirSync(path.dirname(s.EPISODES()), { recursive: true });
       fs.writeFileSync(s.EPISODES(), JSON.stringify(list, null, 2));
       console.log(`added; ${s.buildSite(db, cfg).file} rebuilt`);
+      break;
+    }
+    case 'youtube': {
+      const yt = await import('./youtube.ts');
+      const sub = args[0];
+      if (sub === 'auth') await yt.authorize();
+      else if (sub === 'sync') console.log(await yt.syncYoutube(db, Number(args[1] ?? 90)));
+      else if (sub === 'import') {
+        if (!args[1] || !fs.existsSync(args[1])) throw new Error('usage: youtube import "<path to Table data.csv>"');
+        console.log(`imported ${yt.importStudioCsv(db, args[1])} videos`);
+      } else if (sub === 'summary' || !sub) console.log(JSON.stringify(yt.channelSummary(db), null, 2));
+      else throw new Error('usage: youtube [summary|auth|sync [days]|import <csv>]');
+      break;
+    }
+    case 'earnings': {
+      const { earningsSummary } = await import('./earnings.ts');
+      console.log(JSON.stringify(earningsSummary(db, cfg), null, 2));
       break;
     }
     case 'metrics': {

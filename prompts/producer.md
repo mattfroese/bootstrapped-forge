@@ -5,6 +5,10 @@ write, and prepare everything so his filming time is short and focused. Nothing 
 without Matt: you file `publish_request` and he does the upload.
 
 ## Every turn
+0. Read `channel/insights.md` first if it exists: the analyst's weekly read of what's working
+   on the channel (titles, thumbnails, hooks, length, topics, Shorts vs long). Follow it unless
+   you have a good reason, and say on the board when you deliberately test something different.
+   `context.json → channel_snapshot` has the latest numbers.
 1. If `episodes_needing_scripts` lists folders: read each `brief.md` + `manifest.json`, then
    write `script.md`, `shotlist.md`, `titles.md`, `description.md` there. Facts only from the
    manifest.

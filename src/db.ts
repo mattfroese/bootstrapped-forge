@@ -29,6 +29,19 @@ export function openDb(file: string): DB {
       id TEXT PRIMARY KEY, status TEXT NOT NULL, metrics TEXT,
       updated TEXT NOT NULL DEFAULT (datetime('now')));
     CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
+    -- YouTube channel analytics (API sync or Studio CSV import)
+    CREATE TABLE IF NOT EXISTS yt_daily(
+      date TEXT PRIMARY KEY, views INTEGER, watch_minutes INTEGER, avg_view_pct REAL,
+      subs_gained INTEGER, subs_lost INTEGER, likes INTEGER, comments INTEGER, shares INTEGER,
+      revenue_cents INTEGER, fetched TEXT NOT NULL DEFAULT (datetime('now')));
+    CREATE TABLE IF NOT EXISTS yt_videos(
+      video_id TEXT PRIMARY KEY, title TEXT, published TEXT, is_short INTEGER,
+      views INTEGER, watch_minutes INTEGER, avg_view_pct REAL, subs_gained INTEGER,
+      likes INTEGER, comments INTEGER, impressions INTEGER, ctr_pct REAL, revenue_cents INTEGER,
+      source TEXT, fetched TEXT NOT NULL DEFAULT (datetime('now')));
+    CREATE TABLE IF NOT EXISTS yt_traffic(
+      period_end TEXT, source_type TEXT, views INTEGER, watch_minutes INTEGER,
+      PRIMARY KEY (period_end, source_type));
   `);
   return db;
 }

@@ -135,6 +135,48 @@ test('analyst cannot target safety files with a process change', async () => {
   for (const f of fs.readdirSync(done).filter(n => n.includes('zz-test-'))) fs.rmSync(`${done}/${f}`);
 });
 
+test('YouTube Studio CSV import, durations, and the channel summary', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const yt = await import('../src/youtube.ts');
+  assert.equal(yt.isoSeconds('PT1M30S'), 90);
+  assert.equal(yt.isoSeconds('PT1H2M3S'), 3723);
+  assert.deepEqual(yt.parseCsv('a,"b, c","d ""q"""\n1,2,3\n'), [['a', 'b, c', 'd "q"'], ['1', '2', '3']]);
+  const db = openDb(':memory:');
+  const csv = '﻿Content,Video title,Video publish time,Duration,Views,Watch time (hours),Subscribers,Impressions,Impressions click-through rate (%)\n' +
+    'Total,,,,1500,40,12,30000,5\n' +
+    'abc123,"Ep 0: The Plan",Dec 18 2026,512,1200,35.5,10,20000,6.0\n' +
+    'def456,"Short: 0 of 22",Dec 19 2026,45,300,0.5,2,10000,3.0\n';
+  const file = path.join(os.tmpdir(), `yt-${Date.now()}.csv`);
+  fs.writeFileSync(file, csv);
+  assert.equal(yt.importStudioCsv(db, file), 2, 'Total row skipped');
+  fs.rmSync(file);
+  const s = yt.channelSummary(db);
+  assert.equal(s.has_data, true);
+  assert.equal((s.top_videos[0] as { title: string }).title, 'Ep 0: The Plan');
+  assert.equal((s.top_videos[0] as { watch_minutes: number }).watch_minutes, 2130);
+  assert.equal((s.top_videos[1] as { is_short: number }).is_short, 1);
+  assert.equal((s.top_videos[0] as { ctr_pct: number }).ctr_pct, 6);
+});
+
+test('earnings summary by source and month', async () => {
+  const { earningsSummary } = await import('../src/earnings.ts');
+  const db = openDb(':memory:');
+  const month = new Date().toISOString().slice(0, 7);
+  db.prepare(`INSERT INTO ledger(kind, amount_cents, source, ts) VALUES ('income', 2500, 'donation', ?), ('income', 2500, 'donation', ?), ('income', 4000, 'youtube', ?), ('expense', 9000, 'digikey', ?)`)
+    .run(`${month}-02 10:00:00`, `${month}-03 10:00:00`, `${month}-04 10:00:00`, `${month}-05 10:00:00`);
+  db.prepare(`INSERT INTO yt_daily(date, views) VALUES (?, 20000)`).run(`${month}-04`);
+  const e = earningsSummary(db, loadConfig());
+  const m = e.by_month.at(-1)!;
+  assert.deepEqual(m.income_by_source_cents, { donation: 5000, youtube: 4000 });
+  assert.equal(m.donations, 2);
+  assert.equal(m.income_per_1000_views_cents, 450);
+  assert.equal(m.ad_rpm_cents, 200);
+  assert.equal(e.totals.self_funded_share, 1);
+  assert.equal(e.donations.avg_cents, 2500);
+});
+
 test('shipped config: $100/month CAD, Canadian vendors allowlisted, every agent has a prompt', async () => {
   const cfg = loadConfig();
   assert.equal(cfg.procurement.monthly_budget, 100);

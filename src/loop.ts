@@ -10,6 +10,7 @@ import { writeDigest, buildDigest } from './digest.ts';
 import { notify, topicFrom } from './notify.ts';
 import { buildSite } from './site/build.ts';
 import { deploySite } from './site/deploy.ts';
+import { syncYoutube, youtubeConfigured } from './youtube.ts';
 
 interface Job { id: number; name: string; file: string; status: string }
 
@@ -109,6 +110,13 @@ export class Orchestrator {
       } catch (e) {
         this.log('site build/deploy failed:', (e as Error).message);
       }
+    }
+
+    // ---- YouTube analytics (daily, once the channel is connected) ----
+    const ytDay = new Date().toISOString().slice(0, 10);
+    if (youtubeConfigured() && kvGet(this.db, 'youtube_sync_day') !== ytDay) {
+      kvSet(this.db, 'youtube_sync_day', ytDay);
+      syncYoutube(this.db).then(r => this.log('youtube sync', r)).catch(e => this.log('youtube sync failed:', e.message));
     }
 
     // ---- daily digest ----

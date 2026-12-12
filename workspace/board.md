@@ -23,4 +23,5 @@ Dated one-liners. Hand-offs, requests, and "this is filmable". Prune your own st
 ## Matt
 - 2026-12-12 Answers: I'll clear the plate by hand between test prints. Everything is public: forge code + designs go on GitHub (code MIT, designs/docs CC BY-SA 4.0, matching Berkeley Humanoid Lite). Contact email: matt@froese.dev. I'm on camera full-face. Episode 0 filming: Wed Dec 16 or Thu Dec 17.
 - 2026-12-12 Actuator targets (decided with Claude): 15 Nm peak, <1.5° backlash, 30 min at 5 Nm. Tighten later from our own rig data.
-- 2026-12-12 Donations: viewers can back the build (Ko-fi link coming). 100% of donations go to parts/tools on top of the $100 base and never expire; channel income adds 50%. Record with `forge donation`. Still open: A1 firmware version, microSD, auto-updates.
+- 2026-12-12 Ko-fi is live: https://ko-fi.com/bootstrapped (producer: put it in every description, the About page and the Ep 0 outro; status page has a "Back the build" button). Status page: https://mattfroese.github.io/bootstrapped/ · Code: https://github.com/mattfroese/bootstrapped-forge
+- 2026-12-12 Donations: viewers can back the build. 100% of donations go to parts/tools on top of the $100 base and never expire; channel income adds 50%. Record with `forge donation`. Still open: A1 firmware version, microSD, auto-updates.
