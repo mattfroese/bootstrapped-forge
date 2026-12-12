@@ -82,16 +82,15 @@ export class Orchestrator {
       }
     }
 
-    // ---- design agent (runs in the background so the job runner keeps ticking) ----
-    const last = Number(kvGet(this.db, 'agent_last') ?? 0);
-    const queued = (this.db.prepare(`SELECT COUNT(*) AS n FROM jobs WHERE status = 'queued'`).get() as { n: number }).n;
-    if (!this.agentBusy && !isHalted(this.cfg) && queued < this.cfg.loop.max_queued_jobs
-        && Date.now() - last > this.cfg.loop.agent_interval_minutes * 60_000) {
+    // ---- agent team: one turn at a time, most overdue first (in the background so the
+    // job runner keeps ticking). Serial turns mean no two agents edit workspace/ at once.
+    const next = !this.agentBusy && !isHalted(this.cfg) ? this.nextAgent() : null;
+    if (next) {
       this.agentBusy = true;
-      kvSet(this.db, 'agent_last', String(Date.now()));
-      runAgentTurn(this.db, this.cfg, this.a1.status)
-        .then(r => this.log('agent turn', r.ok ? 'ok' : 'FAILED', '\n' + r.summary))
-        .catch(e => this.log('agent error:', e.message))
+      kvSet(this.db, `agent_last:${next}`, String(Date.now()));
+      runAgentTurn(this.db, this.cfg, this.a1.status, next)
+        .then(r => this.log(`${next} turn`, r.ok ? 'ok' : 'FAILED', '\n' + r.summary))
+        .catch(e => this.log(`${next} error:`, e.message))
         .finally(() => { this.agentBusy = false; });
     }
 
@@ -103,6 +102,20 @@ export class Orchestrator {
       await notify(topic, 'Bootstrapped daily', buildDigest(this.db, this.cfg).slice(0, 3500), 2);
       this.log('digest', file);
     }
+  }
+
+  /** The agent furthest past its interval, or null if none is due. */
+  nextAgent(now = Date.now()): string | null {
+    const queued = (this.db.prepare(`SELECT COUNT(*) AS n FROM jobs WHERE status = 'queued'`).get() as { n: number }).n;
+    let best: string | null = null;
+    let bestOverdue = 0;
+    for (const [name, role] of Object.entries(this.cfg.agents)) {
+      if (role.skip_when_queue_full && queued >= this.cfg.loop.max_queued_jobs) continue;
+      const last = Number(kvGet(this.db, `agent_last:${name}`) ?? 0);
+      const overdue = (now - last) / (role.interval_minutes * 60_000);   // ≥1 means due
+      if (overdue >= 1 && overdue > bestOverdue) { best = name; bestOverdue = overdue; }
+    }
+    return best;
   }
 
   /** Capture a camera frame for the running job (time-lapse material). */

@@ -17,15 +17,28 @@ export function env(name: string): string {
   return v;
 }
 
-export interface Vendor { id: string; name: string; api: boolean; allowlisted: boolean }
+export interface Vendor { id: string; name: string; country?: string; api: boolean; allowlisted: boolean }
 
 export interface ProcurementConfig {
   monthly_budget: number;
+  budget_start: string;    // "YYYY-MM"
+  rollover_cap: number;
+  tax_rate: number;
   auto_max: number;
   notify_max: number;
   notify_veto_hours: number;
   vendors: Vendor[];
   categories: string[];
+}
+
+export type ProposalType = 'print_job' | 'purchase' | 'verify_request' | 'need' | 'publish_request' | 'question' | 'lesson';
+
+export interface AgentRole {
+  prompt: string;
+  interval_minutes: number;
+  proposals: ProposalType[];
+  extra_tools: string[];
+  skip_when_queue_full?: boolean;
 }
 
 export interface Weights { benchmark: number; closure: number; unlock: number; revenue: number; risk: number }
@@ -44,8 +57,9 @@ export interface A1StationConfig {
 export interface ForgeConfig {
   currency: string;
   halt: boolean;
-  loop: { tick_seconds: number; agent_interval_minutes: number; max_queued_jobs: number };
+  loop: { tick_seconds: number; max_queued_jobs: number };
   agent: { command: string; max_turns: number; allowed_tools: string[]; disallowed_tools: string[] };
+  agents: Record<string, AgentRole>;
   stations: { a1: A1StationConfig };
   slicer: { exe: string; machine_profile: string; process_profile: string; filament_profile: string };
   procurement: ProcurementConfig;

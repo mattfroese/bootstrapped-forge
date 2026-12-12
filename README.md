@@ -24,10 +24,20 @@ observe (printer, jobs, orders, money, events)
  → capability verified (by Matt) → episode brief → script → Matt narrates → publish (Matt approves)
 ```
 
+## The team (one agent turn at a time, most overdue first)
+| Agent | Does | May propose | Every |
+|---|---|---|---|
+| engineer | CAD, PCBs, firmware, test plans | print jobs, needs, verify requests | 2 h |
+| quartermaster | needs → cheapest Canadian order, budget bank | purchases | 6 h |
+| producer | the channel: episodes, Shorts, launch kit, sponsor pitch | publish requests | 12 h |
+| researcher | open humanoids, actuators, papers → `research/` notes | lessons, questions | 24 h |
+
+Each agent's inbox folder decides who filed a proposal, and the orchestrator rejects types outside its role (only the quartermaster can buy, nobody can publish). They hand off through `workspace/board.md`. Run one by hand with `npm run forge -- agent producer`.
+
 ## Safety and money rules
 - `config/policy.md` and `config/watchdog.yaml` are human-only and hash-pinned; any change halts the factory until re-pinned.
 - Watchdog (`npm run watchdog`): temperature/power/stale-telemetry limits, POST `/alarm` endpoint for smoke sensors, and a Shelly plug dead-man timer: if the watchdog dies, power drops within 5 min.
-- Purchases: `auto` / `notify` (12 h veto) / `approve` / `never`. All limits ship at **$0**, so every order needs `forge approve` until you set a budget. Use a dedicated capped virtual card, never a main card.
+- Purchases: **$100 CAD/month**, unspent rolls over to a $300 bank. Totals include shipping + 13% HST. ≤ $25 `auto`, ≤ $60 `notify` (goes through unless you `deny` within 12 h), above that `approve`; policy hits are `never`. Canadian vendors first. You still click buy and run `forge placed <id>`; pay with a separate prepaid card (e.g. KOHO) loaded with the month's budget, never a main card.
 - Income lands in the ledger; `topup_share` of it is what tops up the factory card, so spending only grows with income.
 
 ## Setup

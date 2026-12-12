@@ -5,17 +5,21 @@ import { p, type ForgeConfig } from './config.ts';
 import type { DB } from './db.ts';
 import { logEvent } from './db.ts';
 import { closure, closureCeiling, coverage, loadBenchmarks, loadBom, loadCapabilities, rankGoals, verifiedSet } from './capabilities.ts';
-import { totals, topupDue } from './ledger.ts';
+import { totals, topupDue, incomeBySource } from './ledger.ts';
+import { availableBudgetCents } from './procurement.ts';
 import { pendingScripts } from './media/milestone.ts';
 
-/** Everything the agent needs for one turn, written to workspace/context.json. */
-export function buildContext(db: DB, cfg: ForgeConfig, printer: unknown) {
+/** Shared state every agent sees, written to workspace/context.json before each turn. */
+export function buildContext(db: DB, cfg: ForgeConfig, printer: unknown, agent: string) {
   const caps = loadCapabilities(db);
   const benchmarks = loadBenchmarks();
   const bom = loadBom();
   const have = verifiedSet(caps);
+  const role = cfg.agents[agent];
   return {
     now: new Date().toISOString(),
+    you: { agent, may_propose: role.proposals, inbox: `inbox/${agent}/` },
+    team: Object.fromEntries(Object.entries(cfg.agents).map(([k, v]) => [k, v.proposals])),
     scores: {
       benchmark_coverage: coverage(benchmarks, have),
       closure: closure(bom, have),
@@ -25,30 +29,44 @@ export function buildContext(db: DB, cfg: ForgeConfig, printer: unknown) {
     capabilities: caps,
     printer,
     jobs: db.prepare(`SELECT id, name, goal, status, started, finished, result FROM jobs ORDER BY id DESC LIMIT 20`).all(),
-    orders: db.prepare(`SELECT id, vendor, category, total_cents, tier, status, reason FROM orders ORDER BY id DESC LIMIT 20`).all(),
+    open_needs: db.prepare(`SELECT id, ts, ref AS agent, data FROM events WHERE kind = 'need'
+      AND id NOT IN (SELECT CAST(ref AS INTEGER) FROM events WHERE kind = 'need.resolved') ORDER BY id`).all(),
+    orders: db.prepare(`SELECT id, created, vendor, category, total_cents, tier, status, reason FROM orders ORDER BY id DESC LIMIT 20`).all(),
     recent_events: db.prepare(`SELECT ts, kind, ref, data FROM events ORDER BY id DESC LIMIT 40`).all(),
-    money: { ...totals(db), topup_due_cents: topupDue(db, cfg.ledger.topup_share), currency: cfg.currency },
+    money: {
+      ...totals(db),
+      income_this_month_by_source: incomeBySource(db),
+      topup_due_cents: topupDue(db, cfg.ledger.topup_share),
+      available_budget_cents: availableBudgetCents(db, cfg.procurement),
+      currency: cfg.currency,
+    },
     procurement_limits: cfg.procurement,
     episodes_needing_scripts: pendingScripts().map(d => path.relative(p('workspace'), d)),
   };
 }
 
-/** Run one headless Claude Code turn inside workspace/. It may only write files there. */
-export async function runAgentTurn(db: DB, cfg: ForgeConfig, printer: unknown): Promise<{ ok: boolean; summary: string }> {
+/** Run one headless Claude Code turn for one agent inside workspace/. */
+export async function runAgentTurn(db: DB, cfg: ForgeConfig, printer: unknown, agent: string): Promise<{ ok: boolean; summary: string }> {
+  const role = cfg.agents[agent];
+  if (!role) throw new Error(`unknown agent ${agent}`);
   const ws = p('workspace');
-  fs.writeFileSync(path.join(ws, 'context.json'), JSON.stringify(buildContext(db, cfg, printer), null, 2));
-  const prompt = fs.readFileSync(p('prompts', 'agent.md'), 'utf8');
+  fs.mkdirSync(path.join(ws, 'inbox', agent), { recursive: true });
+  fs.writeFileSync(path.join(ws, 'context.json'), JSON.stringify(buildContext(db, cfg, printer, agent), null, 2));
+  const prompt = [
+    fs.readFileSync(p('prompts', 'common.md'), 'utf8'),
+    fs.readFileSync(p(role.prompt), 'utf8'),
+  ].join('\n\n---\n\n');
 
   // The prompt goes in on stdin so no shell ever parses it.
   const args = [
     '-p',
     '--output-format', 'json',
     '--max-turns', String(cfg.agent.max_turns),
-    '--allowedTools', cfg.agent.allowed_tools.join(','),
+    '--allowedTools', [...cfg.agent.allowed_tools, ...role.extra_tools].join(','),
     '--disallowedTools', cfg.agent.disallowed_tools.join(','),
   ];
 
-  logEvent(db, 'agent.start');
+  logEvent(db, 'agent.start', agent);
   const out = await new Promise<{ code: number | null; stdout: string; stderr: string }>(resolve => {
     // Windows .cmd shims need a shell; quote every arg (none contain double quotes).
     const needsShell = process.platform === 'win32' && !/\.exe$/i.test(cfg.agent.command);
@@ -59,6 +77,7 @@ export async function runAgentTurn(db: DB, cfg: ForgeConfig, printer: unknown): 
     let stdout = '', stderr = '';
     child.stdout.on('data', d => { stdout += d; });
     child.stderr.on('data', d => { stderr += d; });
+    child.on('error', err => { stderr += String(err); });
     const timer = setTimeout(() => child.kill(), 45 * 60_000);
     child.on('close', code => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
   });
@@ -66,6 +85,6 @@ export async function runAgentTurn(db: DB, cfg: ForgeConfig, printer: unknown): 
   let summary = out.stderr.slice(-500) || 'no output';
   try { summary = String(JSON.parse(out.stdout).result ?? '').slice(0, 4000); } catch { /* keep stderr */ }
   const ok = out.code === 0;
-  logEvent(db, ok ? 'agent.summary' : 'agent.failed', null, { summary });
+  logEvent(db, ok ? 'agent.summary' : 'agent.failed', agent, { summary });
   return { ok, summary };
 }

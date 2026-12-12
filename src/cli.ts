@@ -25,6 +25,8 @@ const HELP = `Bootstrapped forge
   goals                      ranked next capabilities to build
   run                        start the loop (needs .env printer settings)
   tick                       run one loop iteration and exit
+  agent <name>               run one turn of engineer | quartermaster | producer | researcher now
+  budget                     budget bank available right now
   plate-clear                tell the loop the A1 plate is empty
   verify <cap> [json]        mark a capability verified (creates an episode brief)
   orders                     list orders
@@ -73,6 +75,18 @@ async function main() {
       o.a1.close();
       break;
     }
+    case 'agent': {
+      // Run one agent turn now. Works without the printer (e.g. the producer before hardware arrives).
+      const name = args[0];
+      if (!name || !cfg.agents[name]) throw new Error(`usage: agent <${Object.keys(cfg.agents).join('|')}>`);
+      const { runAgentTurn } = await import('./agent.ts');
+      const { processInbox } = await import('./inbox.ts');
+      kvSet(db, `agent_last:${name}`, String(Date.now()));
+      const r = await runAgentTurn(db, cfg, { connected: false, note: 'printer not connected in this run' }, name);
+      console.log(r.ok ? r.summary : `FAILED: ${r.summary}`);
+      for (const line of await processInbox(db, cfg)) console.log('inbox', line);
+      break;
+    }
     case 'plate-clear':
       kvSet(db, 'plate_clear', '1');
       logEvent(db, 'plate.cleared');
@@ -85,6 +99,12 @@ async function main() {
       markCapability(db, id, 'verified', args[1] ? JSON.parse(args[1]) : undefined);
       logEvent(db, 'capability.verified', id);
       console.log(`${cap.name} verified. Episode brief: ${createMilestone(db, id, cap.name)}`);
+      break;
+    }
+    case 'budget': {
+      const { availableBudgetCents } = await import('./procurement.ts');
+      const pc = cfg.procurement;
+      console.log(`Available: $${(availableBudgetCents(db, pc) / 100).toFixed(2)} CAD ($${pc.monthly_budget}/month, bank cap $${pc.rollover_cap}; auto ≤ $${pc.auto_max}, veto window ≤ $${pc.notify_max}, totals incl. shipping + ${pc.tax_rate * 100}% tax)`);
       break;
     }
     case 'orders':

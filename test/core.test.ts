@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../src/db.ts';
 import { closure, coverage, loadBenchmarks, loadBom, loadCapabilities, rankGoals, verifiedSet, type Capability } from '../src/capabilities.ts';
-import { classify, submitIntent, releaseVetoed } from '../src/procurement.ts';
+import { classify, submitIntent, releaseVetoed, availableBudgetCents, totalCents } from '../src/procurement.ts';
 import { record, topupDue, totals } from '../src/ledger.ts';
 import { screenText } from '../src/policy.ts';
 import { loadConfig, type ProcurementConfig } from '../src/config.ts';
@@ -38,26 +38,60 @@ test('coverage and closure rise as capabilities are verified', () => {
 });
 
 const P: ProcurementConfig = {
-  monthly_budget: 300, auto_max: 30, notify_max: 100, notify_veto_hours: 12,
+  monthly_budget: 100, budget_start: '2026-12', rollover_cap: 300, tax_rate: 0.13,
+  auto_max: 25, notify_max: 60, notify_veto_hours: 12,
   vendors: [{ id: 'digikey', name: 'DigiKey', api: true, allowlisted: true }, { id: 'amazon', name: 'Amazon', api: false, allowlisted: false }],
   categories: ['electronics', 'filament'],
 };
 const item = (unit_cents: number, qty = 1) => [{ desc: 'thing', qty, unit_cents }];
+const BANK = 10_000;
 
-test('procurement tiers', () => {
-  assert.equal(classify({ vendor: 'digikey', category: 'electronics', items: item(2000), reason: 'r' }, P, 0).tier, 'auto');
-  assert.equal(classify({ vendor: 'digikey', category: 'electronics', items: item(5000), reason: 'r' }, P, 0).tier, 'notify');
-  assert.equal(classify({ vendor: 'digikey', category: 'electronics', items: item(15000), reason: 'r' }, P, 0).tier, 'approve');
-  assert.equal(classify({ vendor: 'amazon', category: 'electronics', items: item(100), reason: 'r' }, P, 0).tier, 'approve');
-  assert.equal(classify({ vendor: 'digikey', category: 'weird', items: item(100), reason: 'r' }, P, 0).tier, 'approve');
-  assert.equal(classify({ vendor: 'digikey', category: 'electronics', items: item(2000), reason: 'r' }, P, 29_000).tier, 'approve', 'budget');
-  assert.equal(classify({ vendor: 'digikey', category: 'electronics', items: [{ desc: 'suppressor adapter', qty: 1, unit_cents: 100 }], reason: 'r' }, P, 0).tier, 'never');
-  assert.equal(classify({ vendor: 'digikey', category: 'electronics', items: item(100, 0), reason: 'r' }, P, 0).tier, 'never');
+test('totals include shipping and tax', () => {
+  assert.equal(totalCents({ items: item(1000, 2), shipping_cents: 1000 }, 0.13), 3390);
 });
 
-test('shipped config approves everything by hand until a budget is set', () => {
+test('procurement tiers (CAD incl. 13% tax)', () => {
+  const c = (cents: number, extra: object = {}, bank = BANK) =>
+    classify({ vendor: 'digikey', category: 'electronics', items: item(cents), reason: 'r', ...extra }, P, bank).tier;
+  assert.equal(c(2000), 'auto');                          // 22.60
+  assert.equal(c(2300), 'notify');                        // 25.99 → over auto
+  assert.equal(c(2000, { shipping_cents: 1000 }), 'notify', 'shipping counts');
+  assert.equal(c(5000), 'notify');                        // 56.50
+  assert.equal(c(5500), 'approve');                       // 62.15
+  assert.equal(c(2000, {}, 1500), 'approve', 'over the bank');
+  assert.equal(classify({ vendor: 'amazon', category: 'electronics', items: item(100), reason: 'r' }, P, BANK).tier, 'approve');
+  assert.equal(classify({ vendor: 'digikey', category: 'weird', items: item(100), reason: 'r' }, P, BANK).tier, 'approve');
+  assert.equal(classify({ vendor: 'digikey', category: 'electronics', items: [{ desc: 'suppressor adapter', qty: 1, unit_cents: 100 }], reason: 'r' }, P, BANK).tier, 'never');
+  assert.equal(c(100, { items: item(100, 0) }), 'never');
+});
+
+test('budget bank accrues monthly, rolls over, caps, and subtracts commitments', () => {
+  const db = openDb(':memory:');
+  assert.equal(availableBudgetCents(db, P, new Date(2026, 11, 15)), 10_000);   // Dec
+  assert.equal(availableBudgetCents(db, P, new Date(2027, 1, 15)), 30_000);    // Feb: 3 months
+  assert.equal(availableBudgetCents(db, P, new Date(2027, 5, 15)), 30_000);    // capped
+  db.prepare(`INSERT INTO orders(vendor, category, items, total_cents, tier, status, created)
+    VALUES ('digikey','electronics','[]', 4000, 'auto', 'approved', '2026-12-20 10:00:00')`).run();
+  db.prepare(`INSERT INTO orders(vendor, category, items, total_cents, tier, status, created)
+    VALUES ('digikey','electronics','[]', 9999, 'approve', 'denied', '2026-12-21 10:00:00')`).run();
+  assert.equal(availableBudgetCents(db, P, new Date(2026, 11, 31)), 6_000, 'denied orders do not count');
+  assert.equal(availableBudgetCents(db, P, new Date(2027, 0, 15)), 16_000);
+});
+
+test('shipped config: $100/month CAD, Canadian vendors allowlisted, every agent has a prompt', async () => {
   const cfg = loadConfig();
-  assert.equal(classify({ vendor: 'digikey', category: 'electronics', items: item(1), reason: 'r' }, cfg.procurement, 0).tier, 'approve');
+  assert.equal(cfg.procurement.monthly_budget, 100);
+  assert.equal(cfg.currency, 'CAD');
+  assert.ok(cfg.procurement.vendors.find(v => v.id === 'robotshop')?.allowlisted);
+  const fs = await import('node:fs');
+  const { p } = await import('../src/config.ts');
+  for (const [name, role] of Object.entries(cfg.agents)) {
+    assert.ok(fs.existsSync(p(role.prompt)), `${name} prompt missing`);
+    assert.ok(role.proposals.length, `${name} has no proposals`);
+  }
+  assert.ok(cfg.agents.quartermaster.proposals.includes('purchase'));
+  assert.ok(!cfg.agents.engineer.proposals.includes('purchase'), 'only the quartermaster buys');
+  assert.ok(!cfg.agents.producer.proposals.includes('purchase'));
 });
 
 test('policy screen avoids tooling false positives', () => {
@@ -68,7 +102,7 @@ test('policy screen avoids tooling false positives', () => {
 
 test('orders and ledger in sqlite', () => {
   const db = openDb(':memory:');
-  const r = submitIntent(db, { vendor: 'digikey', category: 'electronics', items: item(5000), reason: 'steppers' }, P);
+  const r = submitIntent(db, { vendor: 'digikey', category: 'electronics', items: item(4000), reason: 'steppers' }, P);
   assert.equal(r.tier, 'notify');
   assert.equal(releaseVetoed(db, P), 0, 'veto window not passed yet');
   db.prepare(`UPDATE orders SET created = datetime('now','-13 hours') WHERE id = ?`).run(r.id);

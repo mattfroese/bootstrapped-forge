@@ -6,14 +6,39 @@ halt: false
 
 loop:
   tick_seconds: 60
-  agent_interval_minutes: 120   # how often the design agent gets a turn when there is room in the queue
-  max_queued_jobs: 3            # agent gets no turn while this many jobs are waiting
+  max_queued_jobs: 3            # the engineer gets no turn while this many jobs are waiting
 
 agent:
   command: claude               # Claude Code CLI, run headless with -p
   max_turns: 40
   allowed_tools: ["Read", "Write", "Edit", "Glob", "Grep", "Bash(python *)", "Bash(py *)"]
-  disallowed_tools: ["Edit(../config/**)", "Write(../config/**)", "Bash(git push*)", "Bash(curl *)", "WebFetch"]
+  disallowed_tools: ["Edit(../config/**)", "Write(../config/**)", "Bash(git push*)", "Bash(curl *)"]
+
+# The team. Each agent has its own prompt, schedule and inbox folder (workspace/inbox/<name>/),
+# and may only file the proposal types listed. They hand work to each other through
+# workspace/board.md and "need" proposals. Every turn costs Claude usage: widen intervals to save.
+agents:
+  engineer:      # designs the factory and the robot: CAD, PCBs, firmware, print jobs, test plans
+    prompt: prompts/engineer.md
+    interval_minutes: 120
+    proposals: [print_job, verify_request, need, question, lesson]
+    extra_tools: []
+    skip_when_queue_full: true
+  quartermaster: # turns needs into the cheapest sensible Canadian order; watches the budget bank
+    prompt: prompts/quartermaster.md
+    interval_minutes: 360
+    proposals: [purchase, question, lesson]
+    extra_tools: [WebSearch, WebFetch]
+  producer:      # runs the channel: episodes, Shorts, titles, thumbnails, descriptions, community posts
+    prompt: prompts/producer.md
+    interval_minutes: 720
+    proposals: [publish_request, question, lesson]
+    extra_tools: [WebSearch]
+  researcher:    # reads papers and open-source humanoids, writes design notes the engineer uses
+    prompt: prompts/researcher.md
+    interval_minutes: 1440
+    proposals: [question, lesson]
+    extra_tools: [WebSearch, WebFetch]
 
 stations:
   a1:
@@ -35,19 +60,29 @@ slicer:
   filament_profile: profiles/filament-pla.json
 
 procurement:
-  # All zero until you choose real numbers, so every purchase needs your approval.
-  monthly_budget: 0
-  auto_max: 0          # orders at or under this (and allowlisted) place without asking
-  notify_max: 0        # orders at or under this go through unless you veto within notify_veto_hours
-  notify_veto_hours: 12
+  # All amounts CAD, compared against the order total INCLUDING shipping and tax.
+  monthly_budget: 100
+  budget_start: "2026-12"   # first month money accrues
+  rollover_cap: 300         # unspent budget carries over, but the bank never exceeds this
+  tax_rate: 0.13            # Ontario HST, applied to items + shipping
+  auto_max: 25              # at or under: approved without asking
+  notify_max: 60            # at or under: goes through unless you `deny` within notify_veto_hours
+  notify_veto_hours: 12     # anything above notify_max needs `approve`
+  # Canadian vendors first: no duties/brokerage, faster, CAD pricing.
+  # China vendors (LCSC, JLCPCB) only when cheaper after shipping + duties.
   vendors:
-    - { id: digikey, name: DigiKey, api: true, allowlisted: true }
-    - { id: mouser, name: Mouser, api: true, allowlisted: true }
-    - { id: lcsc, name: LCSC, api: false, allowlisted: true }
-    - { id: jlcpcb, name: JLCPCB, api: false, allowlisted: true }
-    - { id: bambu, name: Bambu Lab store, api: false, allowlisted: true }
-    - { id: amazon, name: Amazon.ca, api: false, allowlisted: false }
-  categories: [filament, electronics, pcb_fab, fasteners, motion, tooling, copper_blank, solder, safety]
+    - { id: digikey, name: DigiKey Canada, country: CA-ships, api: true, allowlisted: true }
+    - { id: mouser, name: Mouser Canada, country: CA-ships, api: true, allowlisted: true }
+    - { id: robotshop, name: RobotShop (QC), country: CA, api: false, allowlisted: true }
+    - { id: elmwood, name: Elmwood Electronics (ON), country: CA, api: false, allowlisted: true }
+    - { id: abra, name: ABRA Electronics (QC), country: CA, api: false, allowlisted: true }
+    - { id: filaments_ca, name: Filaments.ca (ON), country: CA, api: false, allowlisted: true }
+    - { id: bambu, name: Bambu Lab store Canada, country: CA-ships, api: false, allowlisted: true }
+    - { id: amazon, name: Amazon.ca, country: CA, api: false, allowlisted: true }
+    - { id: lcsc, name: LCSC, country: CN, api: false, allowlisted: true }
+    - { id: jlcpcb, name: JLCPCB, country: CN, api: false, allowlisted: true }
+    - { id: aliexpress, name: AliExpress, country: CN, api: false, allowlisted: false }
+  categories: [filament, electronics, pcb_fab, motors, bearings, fasteners, motion, tooling, copper_blank, solder, safety]
 
 ledger:
   topup_share: 0.5     # share of income that tops up the factory card

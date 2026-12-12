@@ -6,51 +6,86 @@ import { screenText } from './policy.ts';
 export type Tier = 'auto' | 'notify' | 'approve' | 'never';
 
 export interface OrderItem { sku?: string; desc: string; qty: number; unit_cents: number; url?: string }
-export interface PurchaseIntent { goal?: string; vendor: string; category: string; items: OrderItem[]; reason: string }
+export interface PurchaseIntent {
+  goal?: string;
+  vendor: string;
+  category: string;
+  items: OrderItem[];
+  shipping_cents?: number;   // quoted shipping (+ duties/brokerage for non-Canadian vendors)
+  reason: string;
+}
 
-export const totalCents = (items: OrderItem[]) =>
+const itemsCents = (items: OrderItem[]) =>
   items.reduce((s, i) => s + Math.round(i.qty) * Math.round(i.unit_cents), 0);
+
+/** What the order really costs: items + shipping, plus sales tax on both. */
+export function totalCents(intent: Pick<PurchaseIntent, 'items' | 'shipping_cents'>, taxRate: number): number {
+  return Math.round((itemsCents(intent.items) + Math.max(0, Math.round(intent.shipping_cents ?? 0))) * (1 + taxRate));
+}
 
 /**
  * Decide how much human involvement a purchase needs. Pure function so it can be tested.
- * monthSpentCents = already approved/placed this calendar month.
+ * availableCents = budget bank right now (see availableBudgetCents).
  */
-export function classify(intent: PurchaseIntent, cfg: ProcurementConfig, monthSpentCents: number): { tier: Tier; why: string } {
+export function classify(intent: PurchaseIntent, cfg: ProcurementConfig, availableCents: number): { tier: Tier; why: string } {
   const flagged = screenText([intent.reason, intent.category, ...intent.items.map(i => i.desc)].join(' '));
   if (flagged) return { tier: 'never', why: `policy screen: "${flagged}"` };
   if (!intent.items.length || intent.items.some(i => i.qty <= 0 || i.unit_cents < 0))
     return { tier: 'never', why: 'malformed items' };
 
-  const total = totalCents(intent.items) / 100;
+  const totalCad = totalCents(intent, cfg.tax_rate) / 100;
   const vendor = cfg.vendors.find(v => v.id === intent.vendor);
   if (!vendor) return { tier: 'approve', why: `vendor ${intent.vendor} not in config` };
   if (!vendor.allowlisted) return { tier: 'approve', why: `vendor ${vendor.name} not allowlisted` };
   if (!cfg.categories.includes(intent.category)) return { tier: 'approve', why: `new category ${intent.category}` };
-  if (monthSpentCents / 100 + total > cfg.monthly_budget) return { tier: 'approve', why: 'over monthly budget' };
-  if (total <= cfg.auto_max) return { tier: 'auto', why: `≤ auto limit ${cfg.auto_max}` };
-  if (total <= cfg.notify_max) return { tier: 'notify', why: `≤ notify limit ${cfg.notify_max}` };
-  return { tier: 'approve', why: `over notify limit ${cfg.notify_max}` };
+  if (totalCad > availableCents / 100) return { tier: 'approve', why: `over available budget ($${(availableCents / 100).toFixed(2)})` };
+  if (totalCad <= cfg.auto_max) return { tier: 'auto', why: `≤ auto limit $${cfg.auto_max}` };
+  if (totalCad <= cfg.notify_max) return { tier: 'notify', why: `≤ notify limit $${cfg.notify_max}` };
+  return { tier: 'approve', why: `over notify limit $${cfg.notify_max}` };
 }
 
-export function monthSpentCents(db: DB): number {
-  const row = db.prepare(`SELECT COALESCE(SUM(total_cents), 0) AS s FROM orders
-    WHERE status IN ('approved','placed','pending_veto') AND created >= date('now','start of month')`).get() as { s: number };
-  return row.s;
+const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+/**
+ * Budget bank: each month from budget_start adds monthly_budget (the bank is capped at
+ * rollover_cap), and every committed order (approved, placed, or waiting out its veto)
+ * is subtracted in the month it was created.
+ */
+export function availableBudgetCents(db: DB, cfg: ProcurementConfig, now = new Date()): number {
+  const spent = new Map(
+    (db.prepare(`SELECT strftime('%Y-%m', created) AS m, SUM(total_cents) AS s FROM orders
+      WHERE status IN ('approved','placed','pending_veto') GROUP BY m`).all() as { m: string; s: number }[])
+      .map(r => [r.m, r.s]));
+  const [y, m] = cfg.budget_start.split('-').map(Number);
+  const cursor = new Date(y, m - 1, 1);
+  const end = monthKey(now);
+  const monthly = Math.round(cfg.monthly_budget * 100);
+  const cap = Math.round(cfg.rollover_cap * 100);
+  let bank = 0;
+  for (let guard = 0; guard < 600; guard++) {
+    const key = monthKey(cursor);
+    bank = Math.min(cap, bank + monthly) - (spent.get(key) ?? 0);
+    if (key >= end) break;
+    cursor.setMonth(cursor.getMonth() + 1);
+  }
+  return bank;
 }
 
 const STATUS_FOR: Record<Tier, string> = {
   auto: 'approved', notify: 'pending_veto', approve: 'pending_approval', never: 'rejected',
 };
 
-export function submitIntent(db: DB, intent: PurchaseIntent, cfg: ProcurementConfig): { id: number; tier: Tier; why: string } {
-  const { tier, why } = classify(intent, cfg, monthSpentCents(db));
+export function submitIntent(db: DB, intent: PurchaseIntent, cfg: ProcurementConfig): { id: number; tier: Tier; why: string; total: number } {
+  const { tier, why } = classify(intent, cfg, availableBudgetCents(db, cfg));
+  const total = totalCents(intent, cfg.tax_rate);
   const res = db.prepare(`INSERT INTO orders(goal, vendor, category, items, total_cents, tier, status, reason)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    intent.goal ?? null, intent.vendor, intent.category, JSON.stringify(intent.items),
-    totalCents(intent.items), tier, STATUS_FOR[tier], `${intent.reason} [${why}]`);
+    intent.goal ?? null, intent.vendor, intent.category,
+    JSON.stringify({ items: intent.items, shipping_cents: intent.shipping_cents ?? 0 }),
+    total, tier, STATUS_FOR[tier], `${intent.reason} [${why}]`);
   const id = Number(res.lastInsertRowid);
-  logEvent(db, 'order.submitted', String(id), { tier, why, vendor: intent.vendor, total: totalCents(intent.items) });
-  return { id, tier, why };
+  logEvent(db, 'order.submitted', String(id), { tier, why, vendor: intent.vendor, total });
+  return { id, tier, why, total };
 }
 
 /** Notify-tier orders become approved once the veto window passes without a "deny". */
