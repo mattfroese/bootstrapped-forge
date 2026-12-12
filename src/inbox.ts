@@ -4,7 +4,7 @@ import { p, type ForgeConfig, type ProposalType } from './config.ts';
 import type { DB } from './db.ts';
 import { logEvent } from './db.ts';
 import { screenText } from './policy.ts';
-import { submitIntent, type PurchaseIntent } from './procurement.ts';
+import { submitIntent, sharesFrom, type PurchaseIntent } from './procurement.ts';
 import { slice } from './stations/slicer.ts';
 import { notify, topicFrom } from './notify.ts';
 
@@ -38,7 +38,7 @@ async function handle(db: DB, cfg: ForgeConfig, agent: string, prop: Proposal): 
       return `queued job ${r.lastInsertRowid} (${prop.name})`;
     }
     case 'purchase': {
-      const { id, tier, why, total } = submitIntent(db, prop, cfg.procurement);
+      const { id, tier, why, total } = submitIntent(db, prop, cfg.procurement, sharesFrom(cfg.ledger));
       if (prop.resolves_need && tier !== 'never') logEvent(db, 'need.resolved', String(prop.resolves_need), { order: id });
       if (tier === 'approve' || tier === 'notify')
         await notify(topic, `Bootstrapped: order ${id} ${tier === 'approve' ? 'needs approval' : 'goes through in ' + cfg.procurement.notify_veto_hours + 'h'}`,

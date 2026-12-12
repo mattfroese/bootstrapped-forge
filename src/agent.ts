@@ -7,7 +7,7 @@ import type { DB } from './db.ts';
 import { logEvent } from './db.ts';
 import { closure, closureCeiling, coverage, loadBenchmarks, loadBom, loadCapabilities, rankGoals, verifiedSet } from './capabilities.ts';
 import { totals, topupDue, incomeBySource } from './ledger.ts';
-import { availableBudgetCents } from './procurement.ts';
+import { budgetBreakdown, sharesFrom } from './procurement.ts';
 import { pendingScripts } from './media/milestone.ts';
 
 /** Shared state every agent sees, written to workspace/context.json before each turn. */
@@ -38,7 +38,8 @@ export function buildContext(db: DB, cfg: ForgeConfig, printer: unknown, agent: 
       ...totals(db),
       income_this_month_by_source: incomeBySource(db),
       topup_due_cents: topupDue(db, cfg.ledger.topup_share),
-      available_budget_cents: availableBudgetCents(db, cfg.procurement),
+      available_budget: budgetBreakdown(db, cfg.procurement, new Date(), sharesFrom(cfg.ledger)),
+      donations_note: 'Donor money (ledger source "donation") is spent only on parts and tools for the robot and factory.',
       currency: cfg.currency,
     },
     procurement_limits: cfg.procurement,

@@ -53,7 +53,9 @@
   est_cost: 250
   risk: 2
   revenue: 150
-  test_article: 15 Nm peak, <1° backlash, 30 min at rated load without overheating
+  # Targets set 2026-12-12 from what Berkeley Humanoid Lite's printed cycloid actually measured
+  # (up to 1.31° backlash). Tighten once our own rig data exists.
+  test_article: 15 Nm peak, <1.5° backlash, 30 min at 5 Nm without overheating
 
 - id: actuator_rig
   name: Actuator test rig (load arm, load cell, thermal camera/probe, automated cycle tests)

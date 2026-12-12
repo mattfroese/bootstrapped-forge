@@ -63,10 +63,10 @@ export interface ForgeConfig {
   stations: { a1: A1StationConfig };
   slicer: { exe: string; machine_profile: string; process_profile: string; filament_profile: string };
   procurement: ProcurementConfig;
-  ledger: { topup_share: number };
+  ledger: { topup_share: number; donation_share: number };
   media: { frame_interval_seconds: number; ffmpeg: string; fps: number };
   notify: { ntfy_topic_env: string };
-  site: { start_date: string; youtube_url: string; rebuild_minutes: number; repo_url: string; public_url: string };
+  site: { start_date: string; youtube_url: string; donate_url: string; source_url: string; contact_email: string; rebuild_minutes: number; repo_url: string; public_url: string };
   weights: Weights;
 }
 

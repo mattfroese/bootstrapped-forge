@@ -78,6 +78,22 @@ test('budget bank accrues monthly, rolls over, caps, and subtracts commitments',
   assert.equal(availableBudgetCents(db, P, new Date(2027, 0, 15)), 16_000);
 });
 
+test('donations add to a funded pool the rollover cap never touches', async () => {
+  const { budgetBreakdown } = await import('../src/procurement.ts');
+  const db = openDb(':memory:');
+  db.prepare(`INSERT INTO ledger(kind, amount_cents, source, ts) VALUES ('income', 50000, 'donation', '2026-12-05 10:00:00')`).run();
+  db.prepare(`INSERT INTO ledger(kind, amount_cents, source, ts) VALUES ('income', 10000, 'youtube', '2026-12-06 10:00:00')`).run();
+  const shares = { donation: 1, other: 0.5 };
+  // Dec: base 100 + donation 500 + half of 100 youtube = 650
+  assert.deepEqual(budgetBreakdown(db, P, new Date(2026, 11, 20), shares), { base: 10_000, funded: 55_000, available: 65_000 });
+  // Six months later the base is capped at 300 but the funded pool is intact
+  assert.equal(budgetBreakdown(db, P, new Date(2027, 5, 20), shares).available, 85_000);
+  // Spending comes out of the base first, then the funded pool
+  db.prepare(`INSERT INTO orders(vendor, category, items, total_cents, tier, status, created)
+    VALUES ('digikey','motors','[]', 25000, 'approve', 'placed', '2026-12-21 10:00:00')`).run();
+  assert.deepEqual(budgetBreakdown(db, P, new Date(2026, 11, 31), shares), { base: 0, funded: 40_000, available: 40_000 });
+});
+
 test('shipped config: $100/month CAD, Canadian vendors allowlisted, every agent has a prompt', async () => {
   const cfg = loadConfig();
   assert.equal(cfg.procurement.monthly_budget, 100);

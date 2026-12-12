@@ -8,7 +8,7 @@ import { p, type ForgeConfig } from '../config.ts';
 import type { DB } from '../db.ts';
 import { closure, closureCeiling, coverage, loadBenchmarks, loadBom, loadCapabilities, rankGoals, verifiedSet, type Capability } from '../capabilities.ts';
 import { totals } from '../ledger.ts';
-import { availableBudgetCents } from '../procurement.ts';
+import { budgetBreakdown, sharesFrom } from '../procurement.ts';
 import { jobMediaDir } from '../media/timelapse.ts';
 
 export const DIST = () => p('site', 'dist');
@@ -111,7 +111,12 @@ export function renderPage(db: DB, cfg: ForgeConfig, opts: { hasPhoto?: { job: {
   const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
   const all = totals(db);
   const month = totals(db, monthStart);
-  const bank = availableBudgetCents(db, cfg.procurement, now);
+  const bank = budgetBreakdown(db, cfg.procurement, now, sharesFrom(cfg.ledger)).available;
+  const donated = (since: string) => (db.prepare(`SELECT COALESCE(SUM(amount_cents), 0) AS s FROM ledger
+    WHERE kind = 'income' AND source = 'donation' AND ts >= ?`).get(since) as { s: number }).s;
+  const supporters = (db.prepare(`SELECT COUNT(*) AS n FROM ledger WHERE kind = 'income' AND source = 'donation'`).get() as { n: number }).n;
+  const donatedMonth = donated(monthStart);
+  const donatedAll = donated('0000');
   const jobs = db.prepare(`SELECT id, name, status, started, finished FROM jobs ORDER BY id DESC LIMIT 8`).all() as
     { id: number; name: string; status: string; started: string | null; finished: string | null }[];
   const jobCounts = db.prepare(`SELECT status, COUNT(*) AS n FROM jobs GROUP BY status`).all() as { status: string; n: number }[];
@@ -237,6 +242,7 @@ footer { padding: 30px 0 50px; color: var(--muted); font-size: 13px; }
     <p class="lede">It started with one 3D printer and $100 a month. The goal: a walking humanoid with a language-model brain that does real tasks at home and in the workshop, and builds the next robot itself. This page updates itself from the factory's database.</p>
     <div class="top" style="justify-content:flex-start">
       ${cfg.site.youtube_url ? `<a class="btn" href="${esc(cfg.site.youtube_url)}" target="_blank" rel="noopener">▶ Watch on YouTube</a>` : `<span class="btn ghost">YouTube channel coming soon</span>`}
+      ${cfg.site.donate_url ? `<a class="btn ghost" href="${esc(cfg.site.donate_url)}" target="_blank" rel="noopener">♥ Back the build</a>` : ''}
     </div>
     <div class="stats">
       ${stat(`${passed.length}<span style="color:var(--muted);font-size:.55em">/${benchmarks.length}</span>`, 'Tasks passed', 'stand, walk, dishes, laundry, build robot #2…')}
@@ -289,15 +295,18 @@ footer { padding: 30px 0 50px; color: var(--muted); font-size: 13px; }
       <div class="card">
         <h2>The money</h2>
         <div class="rows">
-          <div class="row"><span>Monthly budget</span><span class="mono">${money(cfg.procurement.monthly_budget * 100)}</span></div>
+          <div class="row"><span>Base budget</span><span class="mono">${money(cfg.procurement.monthly_budget * 100)}/mo</span></div>
+          <div class="row"><span>Backed by viewers this month</span><span class="mono">${money(donatedMonth)}</span></div>
+          <div class="row"><span>Channel earned this month</span><span class="mono">${money(month.income - donatedMonth)}</span></div>
           <div class="row"><span>Spent this month</span><span class="mono">${money(month.expense)}</span></div>
-          <div class="row"><span>Channel earned this month</span><span class="mono">${money(month.income)}</span></div>
-          <div class="row"><span>Left in the bank</span><span class="mono">${money(Math.max(0, bank))}</span></div>
+          <div class="row"><span>Left to spend on parts</span><span class="mono">${money(Math.max(0, bank))}</span></div>
           <div class="row"><span>Spent all time</span><span class="mono">${money(all.expense)}</span></div>
-          <div class="row"><span>Earned all time</span><span class="mono">${money(all.income)}</span></div>
+          <div class="row"><span>Backed all time${supporters ? ` · ${supporters} ${supporters === 1 ? 'gift' : 'gifts'}` : ''}</span><span class="mono">${money(donatedAll)}</span></div>
         </div>
         <div class="bar"><i style="width:${Math.round(channelShare * 100)}%"></i></div>
-        <p class="empty">The channel has paid for ${pct(channelShare)} of the build. Every view, sponsor and membership goes toward parts.</p>
+        <p class="empty">Viewers and the channel have paid for ${pct(channelShare)} of the build. <strong>100% of support buys parts and tools</strong> for the robot and its factory, on top of the $${cfg.procurement.monthly_budget} base, and every dollar shows up here.</p>
+        ${cfg.site.donate_url ? `<p><a class="btn" href="${esc(cfg.site.donate_url)}" target="_blank" rel="noopener">♥ Back the build</a></p>` : ''}
+        <p class="empty" style="font-size:12px">A personal project, not a charity: support isn't tax-deductible.</p>
       </div>
     </div>
   </section>
@@ -315,6 +324,7 @@ footer { padding: 30px 0 50px; color: var(--muted); font-size: 13px; }
 
 <footer class="wrap">
   <p>Numbers on this page come straight from the factory's database: nothing is typed in by hand. An AI agent team designs and runs the factory; Matt builds, films and narrates. Safety rules: the robot gets no weapons, has hardware e-stops and force limits, and spending is capped and logged.</p>
+  <p>${cfg.site.source_url ? `Everything is open: <a href="${esc(cfg.site.source_url)}" target="_blank" rel="noopener">code, designs and the agents' notes on GitHub</a> (code MIT, designs CC BY-SA 4.0). ` : ''}${cfg.site.contact_email ? `Contact: <a href="mailto:${esc(cfg.site.contact_email)}">${esc(cfg.site.contact_email)}</a>` : ''}</p>
 </footer>
 </body>
 </html>

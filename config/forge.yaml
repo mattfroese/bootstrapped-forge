@@ -90,7 +90,9 @@ procurement:
   categories: [filament, electronics, pcb_fab, motors, bearings, fasteners, motion, tooling, copper_blank, solder, safety]
 
 ledger:
-  topup_share: 0.5     # share of income that tops up the factory card
+  topup_share: 0.5     # share of channel income (ads, sponsors, affiliates) added to the parts budget
+  donation_share: 1.0  # share of donations (ledger source "donation") added to the parts budget
+  # Money added from income never expires: the rollover cap only limits the base $100/month.
 
 media:
   frame_interval_seconds: 20
@@ -105,6 +107,9 @@ notify:
 site:
   start_date: "2026-12-11"
   youtube_url: ""           # fill in once the channel exists
+  donate_url: ""            # e.g. https://ko-fi.com/<name> — the Support button appears once set
+  source_url: "https://github.com/mattfroese/bootstrapped-forge"
+  contact_email: "matt@froese.dev"
   rebuild_minutes: 15
   # GitHub Pages repo the page is pushed to after a rebuild that changed it. Empty = build only.
   repo_url: "https://github.com/mattfroese/bootstrapped.git"

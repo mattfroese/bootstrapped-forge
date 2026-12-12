@@ -37,6 +37,7 @@ const HELP = `Bootstrapped forge
   orders                     list orders
   approve <id> | deny <id>   decide an order
   placed <id>                you placed an approved order → records the expense
+  donation <amount> [note]   record a donation (Ko-fi etc.) — 100% goes to the parts budget
   income <amount> <source> [memo]    e.g. income 42.10 youtube "Nov AdSense"
   expense <amount> <source> [memo]
   topup <amount>             you moved money to the factory card
@@ -144,9 +145,18 @@ async function main() {
       break;
     }
     case 'budget': {
-      const { availableBudgetCents } = await import('./procurement.ts');
+      const { budgetBreakdown, sharesFrom } = await import('./procurement.ts');
       const pc = cfg.procurement;
-      console.log(`Available: $${(availableBudgetCents(db, pc) / 100).toFixed(2)} CAD ($${pc.monthly_budget}/month, bank cap $${pc.rollover_cap}; auto ≤ $${pc.auto_max}, veto window ≤ $${pc.notify_max}, totals incl. shipping + ${pc.tax_rate * 100}% tax)`);
+      const b = budgetBreakdown(db, pc, new Date(), sharesFrom(cfg.ledger));
+      const d = (c: number) => `$${(c / 100).toFixed(2)}`;
+      console.log(`Available: ${d(b.available)} CAD = base ${d(b.base)} ($${pc.monthly_budget}/month, cap $${pc.rollover_cap}) + funded ${d(b.funded)} (donations ×${cfg.ledger.donation_share}, other income ×${cfg.ledger.topup_share}, never expires)`);
+      console.log(`Tiers: auto ≤ $${pc.auto_max}, veto window ≤ $${pc.notify_max}, totals incl. shipping + ${pc.tax_rate * 100}% tax`);
+      break;
+    }
+    case 'donation': {
+      // Record support received (Ko-fi, PayPal, YouTube Super Thanks…). Goes 100% to the parts budget.
+      record(db, 'income', cents(args[0]), 'donation', args.slice(1).join(' ') || '');
+      console.log(`donation recorded — it's in the parts budget now (run: budget)`);
       break;
     }
     case 'orders':

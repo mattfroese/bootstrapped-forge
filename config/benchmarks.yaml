@@ -2,7 +2,7 @@
 # group: actuator | body | home | factory | self  (used by the status page scoreboard)
 
 # The actuator and electronics
-- { id: actuator_spec, group: actuator, name: Actuator meets spec, spec: "15 Nm peak, <1° backlash, 30 min rated load", requires: [actuator_v1, actuator_rig] }
+- { id: actuator_spec, group: actuator, name: Actuator meets spec, spec: "15 Nm peak, <1.5° backlash, 30 min at 5 Nm", requires: [actuator_v1, actuator_rig] }
 - { id: own_driver, group: actuator, name: Own motor driver runs an actuator, spec: closed-loop over CAN, requires: [foc_driver] }
 
 # The body
