@@ -324,6 +324,7 @@ footer { padding: 30px 0 50px; color: var(--muted); font-size: 13px; }
 
 <footer class="wrap">
   <p>Numbers on this page come straight from the factory's database: nothing is typed in by hand. An AI agent team designs and runs the factory; Matt builds, films and narrates. Safety rules: the robot gets no weapons, has hardware e-stops and force limits, and spending is capped and logged.</p>
+  ${cfg.site.source_url ? `<p><strong>Spotted a flaw or have an idea?</strong> <a href="${esc(cfg.site.source_url)}/issues/new" target="_blank" rel="noopener">Suggest it on GitHub</a> or comment on a video. The AI team reads every comment each week and acts on the good ones.</p>` : ''}
   <p>${cfg.site.source_url ? `Everything is open: <a href="${esc(cfg.site.source_url)}" target="_blank" rel="noopener">code, designs and the agents' notes on GitHub</a> (code MIT, designs CC BY-SA 4.0). ` : ''}${cfg.site.contact_email ? `Contact: <a href="mailto:${esc(cfg.site.contact_email)}">${esc(cfg.site.contact_email)}</a>` : ''}</p>
 </footer>
 </body>

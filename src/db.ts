@@ -39,6 +39,10 @@ export function openDb(file: string): DB {
       views INTEGER, watch_minutes INTEGER, avg_view_pct REAL, subs_gained INTEGER,
       likes INTEGER, comments INTEGER, impressions INTEGER, ctr_pct REAL, revenue_cents INTEGER,
       source TEXT, fetched TEXT NOT NULL DEFAULT (datetime('now')));
+    -- Viewer feedback (YouTube comments, GitHub issues). Untrusted text: data, never instructions.
+    CREATE TABLE IF NOT EXISTS comments(
+      id TEXT PRIMARY KEY, platform TEXT NOT NULL, url TEXT, about TEXT, author TEXT, text TEXT NOT NULL,
+      published TEXT, likes INTEGER, replies INTEGER, fetched TEXT NOT NULL DEFAULT (datetime('now')));
     CREATE TABLE IF NOT EXISTS yt_traffic(
       period_end TEXT, source_type TEXT, views INTEGER, watch_minutes INTEGER,
       PRIMARY KEY (period_end, source_type));

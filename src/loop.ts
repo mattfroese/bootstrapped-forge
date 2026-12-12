@@ -11,6 +11,7 @@ import { notify, topicFrom } from './notify.ts';
 import { buildSite } from './site/build.ts';
 import { deploySite } from './site/deploy.ts';
 import { syncYoutube, youtubeConfigured } from './youtube.ts';
+import { syncGithubIssues, syncYoutubeComments } from './comments.ts';
 
 interface Job { id: number; name: string; file: string; status: string }
 
@@ -114,9 +115,14 @@ export class Orchestrator {
 
     // ---- YouTube analytics (daily, once the channel is connected) ----
     const ytDay = new Date().toISOString().slice(0, 10);
-    if (youtubeConfigured() && kvGet(this.db, 'youtube_sync_day') !== ytDay) {
+    if (kvGet(this.db, 'youtube_sync_day') !== ytDay) {
       kvSet(this.db, 'youtube_sync_day', ytDay);
-      syncYoutube(this.db).then(r => this.log('youtube sync', r)).catch(e => this.log('youtube sync failed:', e.message));
+      if (youtubeConfigured()) {
+        syncYoutube(this.db).then(r => this.log('youtube sync', r)).catch(e => this.log('youtube sync failed:', e.message));
+        syncYoutubeComments(this.db).then(n => this.log('youtube comments', n)).catch(e => this.log('youtube comments failed:', e.message));
+      }
+      const repo = this.cfg.site.source_url.match(/github\.com\/([\w.-]+\/[\w.-]+)/)?.[1];
+      if (repo) syncGithubIssues(this.db, repo).then(n => this.log('github issues', n)).catch(e => this.log('github issues failed:', e.message));
     }
 
     // ---- daily digest ----

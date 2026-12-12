@@ -29,6 +29,7 @@ const HELP = `Bootstrapped forge
   budget                     budget bank available right now
   metrics [days]             loop health: velocity, failures, agent usefulness, waits on you
   earnings                   income by source/month, per-1,000-views, self-funded share
+  feedback [sync]            new YouTube comments + GitHub issues the analyst will review
   youtube auth               one-time sign-in so the loop can read channel analytics daily
   youtube sync [days]        pull analytics now
   youtube import <csv>       import YouTube Studio "Table data.csv" (adds impressions + CTR)
@@ -162,6 +163,20 @@ async function main() {
         console.log(`imported ${yt.importStudioCsv(db, args[1])} videos`);
       } else if (sub === 'summary' || !sub) console.log(JSON.stringify(yt.channelSummary(db), null, 2));
       else throw new Error('usage: youtube [summary|auth|sync [days]|import <csv>]');
+      break;
+    }
+    case 'feedback': {
+      const c = await import('./comments.ts');
+      if (args[0] === 'sync') {
+        const repo = cfg.site.source_url.match(/github\.com\/([\w.-]+\/[\w.-]+)/)?.[1];
+        if (repo) console.log(`github issues: ${await c.syncGithubIssues(db, repo)}`);
+        const yt = await import('./youtube.ts');
+        if (yt.youtubeConfigured()) console.log(`youtube comments: ${await c.syncYoutubeComments(db)}`);
+        else console.log('youtube comments: not connected (run: youtube auth)');
+      }
+      const { kvGet } = await import('./db.ts');
+      const fb = c.feedbackForAnalyst(db, kvGet(db, 'feedback_reviewed_until') ?? '0000', 50);
+      console.log(fb.length ? fb.map(f => `[${f.platform} ♥${f.likes}] ${f.untrusted_text.replace(/\s+/g, ' ').slice(0, 140)}`).join('\n') : 'no new feedback since the last analyst retro');
       break;
     }
     case 'earnings': {

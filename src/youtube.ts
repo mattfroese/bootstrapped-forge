@@ -61,7 +61,7 @@ async function tokenRequest(body: Record<string, string>): Promise<{ access_toke
   return res.json() as Promise<{ access_token: string; refresh_token?: string }>;
 }
 
-async function accessToken(): Promise<string> {
+export async function accessToken(): Promise<string> {
   const { id, secret } = client();
   const { refresh_token } = JSON.parse(fs.readFileSync(TOKEN_FILE(), 'utf8'));
   return (await tokenRequest({ refresh_token, client_id: id, client_secret: secret, grant_type: 'refresh_token' })).access_token;

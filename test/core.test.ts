@@ -160,6 +160,22 @@ test('YouTube Studio CSV import, durations, and the channel summary', async () =
   assert.equal((s.top_videos[0] as { ctr_pct: number }).ctr_pct, 6);
 });
 
+test('viewer feedback is anonymised, truncated, and only new items are shown', async () => {
+  const { feedbackForAnalyst } = await import('../src/comments.ts');
+  const db = openDb(':memory:');
+  const ins = db.prepare(`INSERT INTO comments(id, platform, url, author, text, likes, fetched) VALUES (?, 'youtube', 'u', ?, ?, ?, ?)`);
+  ins.run('yt:1', 'Real Name', 'Use a crossed-roller bearing in the hip', 40, '2026-12-20 10:00:00');
+  ins.run('yt:2', 'Real Name', 'x'.repeat(2000), 1, '2026-12-20 11:00:00');
+  ins.run('yt:3', 'Someone Else', 'old comment', 99, '2026-12-01 10:00:00');
+  const fb = feedbackForAnalyst(db, '2026-12-10 00:00:00');
+  assert.equal(fb.length, 2, 'old item excluded');
+  assert.equal(fb[0].id, 'yt:1', 'most liked first');
+  assert.equal(fb[0].by, 'viewer-1');
+  assert.equal(fb[1].by, 'viewer-1', 'same author, same tag');
+  assert.ok(!JSON.stringify(fb).includes('Real Name'), 'no names');
+  assert.equal(fb[1].untrusted_text.length, 600);
+});
+
 test('earnings summary by source and month', async () => {
   const { earningsSummary } = await import('../src/earnings.ts');
   const db = openDb(':memory:');
