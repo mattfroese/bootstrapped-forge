@@ -28,6 +28,7 @@ const HELP = `Bootstrapped forge
   agent <name>               run one turn of engineer | quartermaster | producer | researcher now
   budget                     budget bank available right now
   site [build]               rebuild the public status page (site/dist/index.html)
+  site deploy                rebuild and push to GitHub Pages now
   site drafts                list update posts the reporter drafted
   site approve <file>        publish a drafted update on the status page
   episode-add <url> "<title>" [date]   list a published video on the status page
@@ -111,6 +112,12 @@ async function main() {
       if (sub === 'build') {
         const { file, changed } = s.buildSite(db, cfg);
         console.log(`${file}${changed ? '' : ' (no content change)'}`);
+      } else if (sub === 'deploy') {
+        s.buildSite(db, cfg);
+        const { deploySite } = await import('./site/deploy.ts');
+        const commit = await deploySite(cfg.site.repo_url);
+        if (commit) logEvent(db, 'site.deployed', commit);
+        console.log(commit ? `pushed ${commit} → ${cfg.site.public_url}` : 'nothing changed; not pushed');
       } else if (sub === 'drafts') {
         const drafts = s.readUpdates(s.DRAFTS());
         console.log(drafts.length ? drafts.map(d => `${d.file}  ${d.date}  ${d.title}`).join('\n') : 'no drafts');

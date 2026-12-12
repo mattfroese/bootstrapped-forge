@@ -106,9 +106,9 @@ site:
   start_date: "2026-12-11"
   youtube_url: ""           # fill in once the channel exists
   rebuild_minutes: 15
-  # Optional shell command run after a rebuild that changed the page, from the repo root,
-  # e.g. a git push to a GitHub Pages repo. Empty = build to site/dist only.
-  deploy_command: ""
+  # GitHub Pages repo the page is pushed to after a rebuild that changed it. Empty = build only.
+  repo_url: "https://github.com/mattfroese/bootstrapped.git"
+  public_url: "https://mattfroese.github.io/bootstrapped/"
 
 # Goal selection weights (see src/capabilities.ts rankGoals)
 weights:

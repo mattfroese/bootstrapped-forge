@@ -2,6 +2,8 @@
 
 **An AI building a walking humanoid robot that can do real-world tasks and build itself — starting from one Bambu A1, paid for by the channel that films it.**
 
+Live status page: https://mattfroese.github.io/bootstrapped/ (rebuilt every 15 min by the loop, pushed to the public `mattfroese/bootstrapped` repo only when content changes; `npm run forge -- site deploy` to push now).
+
 `forge` is the loop that runs it: a design agent (Claude Code, headless) proposes parts,
 prints, purchases and episode scripts; the orchestrator checks every proposal against the
 policy, budget and safety limits before anything touches a machine or a card; a separate

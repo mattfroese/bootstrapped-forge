@@ -9,10 +9,7 @@ import { renderTimelapse, saveFrame } from './media/timelapse.ts';
 import { writeDigest, buildDigest } from './digest.ts';
 import { notify, topicFrom } from './notify.ts';
 import { buildSite } from './site/build.ts';
-import { exec } from 'node:child_process';
-import { promisify } from 'node:util';
-
-const execAsync = promisify(exec);
+import { deploySite } from './site/deploy.ts';
 
 interface Job { id: number; name: string; file: string; status: string }
 
@@ -105,9 +102,9 @@ export class Orchestrator {
       kvSet(this.db, 'site_last', String(Date.now()));
       try {
         const { changed } = buildSite(this.db, this.cfg);
-        if (changed && this.cfg.site.deploy_command) {
-          await execAsync(this.cfg.site.deploy_command, { cwd: p(), timeout: 5 * 60_000 });
-          logEvent(this.db, 'site.deployed');
+        if (changed && this.cfg.site.repo_url) {
+          const commit = await deploySite(this.cfg.site.repo_url);
+          if (commit) logEvent(this.db, 'site.deployed', commit);
         }
       } catch (e) {
         this.log('site build/deploy failed:', (e as Error).message);
