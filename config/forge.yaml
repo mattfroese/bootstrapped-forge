@@ -1,0 +1,69 @@
+# Forge main config. The agent can read this but cannot edit anything under config/.
+currency: CAD
+
+# Master switch. true = loop starts no jobs and places no orders. (The watchdog can also halt via state/HALT.)
+halt: false
+
+loop:
+  tick_seconds: 60
+  agent_interval_minutes: 120   # how often the design agent gets a turn when there is room in the queue
+  max_queued_jobs: 3            # agent gets no turn while this many jobs are waiting
+
+agent:
+  command: claude               # Claude Code CLI, run headless with -p
+  max_turns: 40
+  allowed_tools: ["Read", "Write", "Edit", "Glob", "Grep", "Bash(python *)", "Bash(py *)"]
+  disallowed_tools: ["Edit(../config/**)", "Write(../config/**)", "Bash(git push*)", "Bash(curl *)", "WebFetch"]
+
+stations:
+  a1:
+    type: bambu-a1
+    host_env: A1_HOST
+    serial_env: A1_SERIAL
+    access_code_env: A1_ACCESS_CODE
+    sdcard_url_prefix: "file:///sdcard/"
+    # No plate changer yet: a human must run `forge plate-clear` before each print starts.
+    require_plate_clear_ack: true
+    use_ams: false
+    bed_levelling: true
+
+slicer:
+  exe: "C:/Program Files/Bambu Studio/bambu-studio.exe"
+  # Export these from Bambu Studio (printer / process / filament presets → export) into profiles/
+  machine_profile: profiles/machine-a1.json
+  process_profile: profiles/process-0.20mm.json
+  filament_profile: profiles/filament-pla.json
+
+procurement:
+  # All zero until you choose real numbers, so every purchase needs your approval.
+  monthly_budget: 0
+  auto_max: 0          # orders at or under this (and allowlisted) place without asking
+  notify_max: 0        # orders at or under this go through unless you veto within notify_veto_hours
+  notify_veto_hours: 12
+  vendors:
+    - { id: digikey, name: DigiKey, api: true, allowlisted: true }
+    - { id: mouser, name: Mouser, api: true, allowlisted: true }
+    - { id: lcsc, name: LCSC, api: false, allowlisted: true }
+    - { id: jlcpcb, name: JLCPCB, api: false, allowlisted: true }
+    - { id: bambu, name: Bambu Lab store, api: false, allowlisted: true }
+    - { id: amazon, name: Amazon.ca, api: false, allowlisted: false }
+  categories: [filament, electronics, pcb_fab, fasteners, motion, tooling, copper_blank, solder, safety]
+
+ledger:
+  topup_share: 0.5     # share of income that tops up the factory card
+
+media:
+  frame_interval_seconds: 20
+  ffmpeg: ffmpeg
+  fps: 30
+
+notify:
+  ntfy_topic_env: NTFY_TOPIC
+
+# Goal selection weights (see src/capabilities.ts rankGoals)
+weights:
+  benchmark: 3     # per benchmark object newly makeable
+  closure: 2       # per percentage point of factory BOM closure gained
+  unlock: 1        # per downstream capability this unblocks
+  revenue: 0.5     # per expected $100/month of content or product revenue
+  risk: 50         # dollars of "cost" per risk point (1-5)

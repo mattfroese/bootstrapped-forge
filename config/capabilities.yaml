@@ -1,0 +1,277 @@
+# Bootstrapped capability graph. End goal: a walking humanoid that does real-world tasks a
+# person can (home and factory) and can manufacture itself (builds robot #2).
+#
+# Status here is the starting point; verification is recorded in the database by
+# `forge verify <id>` after the test article passes (human-confirmed).
+# est_cost = dollars to buy what can't be made; risk 1-5; revenue = expected $/month it enables.
+
+# ---------- Factory foundation (A1) ----------
+- id: fdm_open
+  name: FDM printing PLA/PETG/TPU (Bambu A1, open frame)
+  stage: 0
+  status: verified
+  requires: []
+  est_cost: 0
+  risk: 1
+  test_article: calibration coupon set (holes, pegs, overhangs, bridges) within ±0.15 mm
+
+- id: remote_control
+  name: Print queue driven over LAN (MQTT + FTP), camera frames, plug power control
+  stage: 0
+  status: planned
+  requires: [fdm_open]
+  est_cost: 60
+  risk: 1
+  revenue: 50
+  test_article: 3 consecutive jobs started, monitored and finished by forge with frames captured
+
+- id: process_db
+  name: Measured process database (tolerances, shrink, press/slip/snap fits, bearing seats)
+  stage: 1
+  status: planned
+  requires: [remote_control]
+  est_cost: 40
+  risk: 1
+  test_article: press-fit, slip-fit, snap-fit and 6800-bearing-seat coupons hit target first print
+
+- id: auto_eject
+  name: Unattended part removal (A1 plate changer)
+  stage: 2
+  status: planned
+  requires: [remote_control, process_db]
+  est_cost: 250
+  risk: 2
+  revenue: 100
+  test_article: 10 jobs back-to-back overnight without a human
+
+# ---------- The actuator: the robot's repeated "cell" (~20 per robot) ----------
+- id: actuator_v1
+  name: Actuator v1 — printed cycloidal/planetary gearbox + bought BLDC + bought FOC driver + encoder
+  stage: 1
+  status: planned
+  requires: [process_db]
+  est_cost: 250
+  risk: 2
+  revenue: 150
+  test_article: 15 Nm peak, <1° backlash, 30 min at rated load without overheating
+
+- id: actuator_rig
+  name: Actuator test rig (load arm, load cell, thermal camera/probe, automated cycle tests)
+  stage: 1
+  status: planned
+  requires: [process_db, remote_control]
+  est_cost: 120
+  risk: 1
+  revenue: 50
+  test_article: rig produces a torque/speed/temperature curve and 10k-cycle wear log unattended
+
+- id: pcb_outsourced
+  name: Forge-designed PCBs fabricated + assembled by JLCPCB (KiCad, DRC, BOM/CPL)
+  stage: 1
+  status: planned
+  requires: [fdm_open]
+  est_cost: 80
+  risk: 1
+  test_article: a simple forge-designed board arrives assembled and passes bring-up
+
+- id: foc_driver
+  name: Own FOC motor driver board (the board the robot needs ~20 of) + firmware
+  stage: 2
+  status: planned
+  requires: [pcb_outsourced, actuator_v1]
+  est_cost: 200
+  risk: 3
+  revenue: 100
+  test_article: drives actuator_v1 closed-loop, CAN bus, matches bought driver on the rig
+
+# ---------- Simulation and learning ----------
+- id: sim_model
+  name: MuJoCo model generated from CAD + measured actuator curves
+  stage: 2
+  status: planned
+  requires: [actuator_rig, actuator_v1]
+  est_cost: 0
+  risk: 1
+  revenue: 50
+  test_article: simulated single-leg drop test matches the real leg within 15%
+
+- id: rl_walking_sim
+  name: Walking policy trained in simulation (RL on rented GPU)
+  stage: 3
+  status: planned
+  requires: [sim_model]
+  est_cost: 300
+  risk: 2
+  revenue: 100
+  test_article: policy walks, turns and recovers from pushes in sim with domain randomization
+
+# ---------- The robot ----------
+- id: legs_tethered
+  name: Biped lower body standing and walking on a gantry tether
+  stage: 4
+  status: planned
+  requires: [actuator_v1, rl_walking_sim]
+  est_cost: 2500
+  risk: 4
+  revenue: 300
+  test_article: stands 1 min, walks 5 m on tether using the sim-trained policy
+
+- id: battery_power
+  name: Battery pack (bought cells + BMS) and a fire-safe charging station on the watchdog
+  stage: 4
+  status: planned
+  requires: [process_db]
+  est_cost: 500
+  risk: 4
+  test_article: 1 h runtime, charge cycle monitored by watchdog with temperature cut-off
+
+- id: full_body
+  name: Torso, arms, head (same actuator family), compute and wiring
+  stage: 5
+  status: planned
+  requires: [legs_tethered, battery_power, foc_driver]
+  est_cost: 2500
+  risk: 4
+  revenue: 300
+  test_article: whole body powered, all joints calibrated, firmware torque limits enforced
+
+- id: perception
+  name: Head cameras + depth + onboard compute (Jetson-class)
+  stage: 5
+  status: planned
+  requires: [full_body]
+  est_cost: 900
+  risk: 2
+  test_article: detects and localises 20 household/factory objects at 90% in real scenes
+
+- id: untethered_walking
+  name: Free walking indoors without a tether
+  stage: 6
+  status: planned
+  requires: [legs_tethered, full_body, battery_power]
+  est_cost: 200
+  risk: 5
+  revenue: 300
+  test_article: walks 20 m, turns, recovers from a push, 10 runs without a fall
+
+- id: hands
+  name: Hands (grippers first, then dexterous fingers)
+  stage: 6
+  status: planned
+  requires: [full_body]
+  est_cost: 400
+  risk: 3
+  revenue: 150
+  test_article: picks 30 varied objects (cup, cloth, screw, phone) at 80%
+
+- id: teleop
+  name: Teleoperation rig (VR or leader arms) + demonstration recording
+  stage: 6
+  status: planned
+  requires: [full_body, perception]
+  est_cost: 500
+  risk: 2
+  revenue: 200
+  test_article: 100 recorded demonstrations of a task with synced video + joint data
+
+- id: learned_skills
+  name: Learned manipulation skills (vision-language-action policy fine-tuned on our demos)
+  stage: 7
+  status: planned
+  requires: [teleop, hands]
+  est_cost: 500
+  risk: 3
+  revenue: 300
+  test_article: completes 3 trained tasks autonomously at 70% success
+
+- id: robot_brain
+  name: LLM brain (Claude via API) — understands speech, plans tasks, calls learned skills, asks when unsure
+  stage: 7
+  status: planned
+  # Layers: LLM planner (seconds) → skill policies (10-50 Hz) → whole-body controller (500 Hz+)
+  # → firmware torque/speed/force limits the LLM cannot change.
+  requires: [perception, learned_skills]
+  est_cost: 300          # API usage + microphone/speaker
+  risk: 2
+  revenue: 300
+  test_article: '"Clean up the table" spoken once → plans, runs 4+ skills in order, reports done, 7/10 runs'
+
+- id: home_tasks
+  name: Household tasks a person does (dishes, laundry, tidying, doors, carrying)
+  stage: 8
+  status: planned
+  requires: [robot_brain, untethered_walking]
+  est_cost: 300
+  risk: 4
+  revenue: 500
+  test_article: passes 5 household benchmark tasks in a real home
+
+- id: factory_tending
+  name: Robot runs factory stations (clears plates, loads machines, sorts parts)
+  stage: 8
+  status: planned
+  requires: [learned_skills, auto_eject]
+  est_cost: 100
+  risk: 3
+  revenue: 300
+  test_article: tends the A1 for 24 h, clearing and restocking every plate
+
+# ---------- Self-manufacture ----------
+- id: cnc_router
+  name: Printed-frame CNC router (aluminium plates, PCB milling)
+  stage: 3
+  status: planned
+  requires: [process_db]
+  est_cost: 600
+  risk: 3
+  revenue: 150
+  test_article: aluminium bracket ±0.1 mm, 20 mm pocket
+
+- id: fdm_enclosed
+  name: Enclosed CoreXY printer (ABS/ASA/CF-nylon), self-built — for load-bearing robot parts
+  stage: 4
+  status: planned
+  requires: [cnc_router, foc_driver]
+  est_cost: 700
+  risk: 3
+  revenue: 150
+  test_article: CF-nylon gearbox outlasts the PLA one 5× on the rig
+
+- id: smt_assembly
+  name: In-house pick-and-place (LumenPnP) + reflow — building our own driver boards
+  stage: 7
+  status: planned
+  requires: [foc_driver, auto_eject]
+  est_cost: 1200
+  risk: 3
+  revenue: 200
+  test_article: 10 FOC driver boards assembled in-house, 90% pass on the test fixture
+
+- id: lathe
+  name: Small metal lathe (actuator shafts, bushings)
+  stage: 7
+  status: planned
+  requires: [cnc_router, foc_driver]
+  est_cost: 1200
+  risk: 4
+  test_article: 8 mm steel shaft ±0.02 mm
+
+- id: robot_assembly
+  name: Robot assembles actuators and limbs
+  stage: 9
+  status: planned
+  requires: [factory_tending, hands]
+  est_cost: 300
+  risk: 4
+  revenue: 400
+  test_article: robot assembles an actuator that passes the rig test
+
+- id: self_replication
+  name: "Robot + factory build robot #2"
+  stage: 10
+  status: planned
+  requires: [robot_assembly, smt_assembly, fdm_enclosed, cnc_router, lathe]
+  est_cost: 3000
+  risk: 4
+  revenue: 1000
+  test_article: "robot #2 walks 10 m; every part made in-house except buy-forever items"

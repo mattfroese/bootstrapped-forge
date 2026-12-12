@@ -1,0 +1,129 @@
+import fs from 'node:fs';
+import { env, isHalted, loadConfig, p, type ForgeConfig } from './config.ts';
+import { kvGet, kvSet, logEvent, openDb, type DB } from './db.ts';
+import { BambuA1 } from './stations/bambu-a1.ts';
+import { processInbox } from './inbox.ts';
+import { releaseVetoed } from './procurement.ts';
+import { runAgentTurn } from './agent.ts';
+import { renderTimelapse, saveFrame } from './media/timelapse.ts';
+import { writeDigest, buildDigest } from './digest.ts';
+import { notify, topicFrom } from './notify.ts';
+
+interface Job { id: number; name: string; file: string; status: string }
+
+export function makePrinter(cfg: ForgeConfig): BambuA1 {
+  const st = cfg.stations.a1;
+  return new BambuA1({
+    host: env(st.host_env), serial: env(st.serial_env), accessCode: env(st.access_code_env),
+    sdcardUrlPrefix: st.sdcard_url_prefix, useAms: st.use_ams, bedLevelling: st.bed_levelling,
+  });
+}
+
+export class Orchestrator {
+  db: DB = openDb(p('state', 'forge.db'));
+  cfg: ForgeConfig = loadConfig();
+  a1: BambuA1 = makePrinter(this.cfg);
+  private agentBusy = false;
+  private log = (...a: unknown[]) => console.log(new Date().toISOString(), ...a);
+
+  async start(): Promise<void> {
+    await this.a1.connect().catch(e => this.log('A1 not reachable yet:', e.message));
+  }
+
+  private running(): Job | undefined {
+    return this.db.prepare(`SELECT id, name, file, status FROM jobs WHERE status = 'running' LIMIT 1`).get() as Job | undefined;
+  }
+
+  async tick(): Promise<void> {
+    this.cfg = loadConfig();   // pick up human edits without a restart
+    const topic = topicFrom(this.cfg);
+
+    const released = releaseVetoed(this.db, this.cfg.procurement);
+    if (released) this.log(`${released} notify-tier order(s) passed their veto window`);
+
+    for (const r of await processInbox(this.db, this.cfg)) this.log('inbox', r);
+
+    // ---- job runner ----
+    const s = this.a1.status;
+    const job = this.running();
+    if (job) {
+      if (s.gcodeState === 'RUNNING' || s.gcodeState === 'PREPARE') kvSet(this.db, `job_seen_running:${job.id}`, '1');
+      const seen = kvGet(this.db, `job_seen_running:${job.id}`) === '1';
+      if (seen && (s.gcodeState === 'FINISH' || s.gcodeState === 'FAILED')) {
+        const ok = s.gcodeState === 'FINISH';
+        this.db.prepare(`UPDATE jobs SET status = ?, finished = datetime('now'), result = COALESCE(result,'') || ? WHERE id = ?`)
+          .run(ok ? 'done' : 'failed', ok ? '' : ` [printer error ${s.printError ?? '?'}]`, job.id);
+        logEvent(this.db, ok ? 'job.done' : 'job.failed', String(job.id), { printError: s.printError });
+        kvSet(this.db, 'plate_clear', '0');
+        renderTimelapse(job.id, this.cfg.media.ffmpeg, this.cfg.media.fps)
+          .then(f => f && this.log('timelapse', f))
+          .catch(e => this.log('timelapse failed:', e.message));
+        await notify(topic, `Bootstrapped: ${job.name} ${ok ? 'finished' : 'FAILED'}`,
+          ok ? 'Clear the plate, then: npm run forge -- plate-clear' : `Printer error ${s.printError}. Check the camera.`, ok ? 3 : 4);
+      }
+    } else if (!isHalted(this.cfg) && s.connected && this.a1.isIdle()) {
+      const next = this.db.prepare(`SELECT id, name, file, status FROM jobs WHERE status = 'queued' ORDER BY id LIMIT 1`).get() as Job | undefined;
+      const plateOk = !this.cfg.stations.a1.require_plate_clear_ack || kvGet(this.db, 'plate_clear') === '1';
+      if (next && plateOk) {
+        try {
+          const remote = await this.a1.upload(next.file);
+          this.a1.startPrint(remote);
+          kvSet(this.db, 'plate_clear', '0');
+          this.db.prepare(`UPDATE jobs SET status = 'running', started = datetime('now') WHERE id = ?`).run(next.id);
+          logEvent(this.db, 'job.started', String(next.id));
+          this.log('started job', next.id, next.name);
+        } catch (e) {
+          this.db.prepare(`UPDATE jobs SET status = 'failed', result = ? WHERE id = ?`).run(`start failed: ${(e as Error).message}`, next.id);
+          logEvent(this.db, 'job.failed', String(next.id), { error: (e as Error).message });
+        }
+      } else if (next && !plateOk && kvGet(this.db, 'plate_nag') !== next.id.toString()) {
+        kvSet(this.db, 'plate_nag', String(next.id));
+        await notify(topic, 'Bootstrapped: ready to print', `${next.name} is waiting. Clear the plate, then: npm run forge -- plate-clear`);
+      }
+    }
+
+    // ---- design agent (runs in the background so the job runner keeps ticking) ----
+    const last = Number(kvGet(this.db, 'agent_last') ?? 0);
+    const queued = (this.db.prepare(`SELECT COUNT(*) AS n FROM jobs WHERE status = 'queued'`).get() as { n: number }).n;
+    if (!this.agentBusy && !isHalted(this.cfg) && queued < this.cfg.loop.max_queued_jobs
+        && Date.now() - last > this.cfg.loop.agent_interval_minutes * 60_000) {
+      this.agentBusy = true;
+      kvSet(this.db, 'agent_last', String(Date.now()));
+      runAgentTurn(this.db, this.cfg, this.a1.status)
+        .then(r => this.log('agent turn', r.ok ? 'ok' : 'FAILED', '\n' + r.summary))
+        .catch(e => this.log('agent error:', e.message))
+        .finally(() => { this.agentBusy = false; });
+    }
+
+    // ---- daily digest ----
+    const today = new Date().toISOString().slice(0, 10);
+    if (kvGet(this.db, 'digest_day') !== today && new Date().getHours() >= 7) {
+      kvSet(this.db, 'digest_day', today);
+      const file = writeDigest(this.db, this.cfg);
+      await notify(topic, 'Bootstrapped daily', buildDigest(this.db, this.cfg).slice(0, 3500), 2);
+      this.log('digest', file);
+    }
+  }
+
+  /** Capture a camera frame for the running job (time-lapse material). */
+  async captureFrame(): Promise<void> {
+    const job = this.running();
+    if (!job || !this.a1.status.connected) return;
+    try { saveFrame(job.id, await this.a1.snapshot()); }
+    catch (e) { this.log('frame failed:', (e as Error).message); }
+  }
+
+  async run(): Promise<never> {
+    await this.start();
+    fs.mkdirSync(p('media'), { recursive: true });
+    this.log('Bootstrapped forge loop running');
+    let ticking = false;
+    setInterval(() => {
+      if (ticking) return;
+      ticking = true;
+      this.tick().catch(e => this.log('tick error:', e.message)).finally(() => { ticking = false; });
+    }, this.cfg.loop.tick_seconds * 1000);
+    setInterval(() => void this.captureFrame(), this.cfg.media.frame_interval_seconds * 1000);
+    return new Promise<never>(() => {});
+  }
+}

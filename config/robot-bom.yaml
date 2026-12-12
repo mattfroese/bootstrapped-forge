@@ -1,0 +1,20 @@
+# The robot's own bill of materials, for the closure ratio ("how much of itself can it make?").
+# makeable_with: capabilities that together let the forge make it. null = buy forever.
+# cost = dollars for the whole line (qty included), roughly one ~1.3 m printed humanoid.
+
+- { id: structure, name: Printed structural shells (legs, torso, arms, head), cost: 300, makeable_with: [fdm_open, process_db] }
+- { id: gearboxes, name: Actuator gearboxes x20 (printed), cost: 400, makeable_with: [actuator_v1, process_db] }
+- { id: loadbearing, name: Load-bearing CF-nylon parts (hips, knees, ankles), cost: 300, makeable_with: [fdm_enclosed] }
+- { id: alu_plates, name: Aluminium plates and brackets, cost: 300, makeable_with: [cnc_router] }
+- { id: drivers, name: FOC driver boards x20, cost: 1200, makeable_with: [foc_driver, smt_assembly] }
+- { id: mainboard, name: Power distribution + main IO board, cost: 150, makeable_with: [foc_driver, smt_assembly] }
+- { id: hand_parts, name: Hands (printed fingers, tendons, small drivers), cost: 250, makeable_with: [hands, smt_assembly] }
+- { id: shafts, name: Actuator shafts and bushings, cost: 150, makeable_with: [lathe] }
+- { id: harness, name: Wiring harness, cost: 150, makeable_with: [robot_assembly] }
+- { id: assembly_labour, name: Assembly of actuators and limbs, cost: 800, makeable_with: [robot_assembly] }
+- { id: motors, name: BLDC motors x20 (magnets + windings), cost: 2400, makeable_with: null }
+- { id: bearings, name: Bearings (crossed-roller, deep groove), cost: 600, makeable_with: null }
+- { id: chips, name: MCUs, gate drivers, encoders, IMU, cost: 450, makeable_with: null }
+- { id: compute, name: Onboard compute (Jetson-class), cost: 900, makeable_with: null }
+- { id: cameras, name: Cameras and depth sensor, cost: 300, makeable_with: null }
+- { id: battery, name: Battery cells + BMS (never made in-house), cost: 500, makeable_with: null }

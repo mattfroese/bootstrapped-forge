@@ -1,0 +1,23 @@
+{
+  "name": "forge",
+  "private": true,
+  "type": "module",
+  "description": "Self-improving fabrication loop: capability graph, Bambu A1 driver, watchdog, procurement tiers, ledger, media pipeline.",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "forge": "tsx src/cli.ts",
+    "watchdog": "tsx src/watchdog.ts",
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "basic-ftp": "^5.0.5",
+    "mqtt": "^5.10.1",
+    "yaml": "^2.6.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

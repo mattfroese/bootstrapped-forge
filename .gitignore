@@ -1,0 +1,11 @@
+node_modules/
+.env
+state/
+media/
+reports/
+workspace/inbox/*.json
+workspace/inbox/processed/
+profiles/*.json
+*.3mf
+*.stl
+*.step

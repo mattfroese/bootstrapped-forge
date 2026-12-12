@@ -1,0 +1,22 @@
+# Hard limits enforced by the watchdog (separate process). Only a human edits this file.
+poll_seconds: 5
+
+a1:
+  max_nozzle_c: 300          # A1 hot end max is 300 °C
+  max_bed_c: 105             # A1 bed max is 100 °C
+  stale_telemetry_seconds: 90  # no report while printing → stop the print
+  max_print_hours: 24
+
+plug:
+  type: shelly-gen2
+  host_env: A1_PLUG_HOST
+  max_watts: 1400            # A1 peak draw is far below this; above it means a fault
+  max_plug_temp_c: 70
+  # Dead-man switch: the plug turns itself OFF after this many seconds unless the
+  # watchdog re-arms it. If the watchdog crashes, power drops within this window.
+  deadman_seconds: 300
+
+# Any smoke/heat sensor or Home Assistant automation can POST here to cut power at once.
+alarm_http:
+  port: 8787
+  path: /alarm
