@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { p, type ForgeConfig } from './config.ts';
@@ -67,12 +68,13 @@ export async function runAgentTurn(db: DB, cfg: ForgeConfig, printer: unknown, a
   ];
 
   logEvent(db, 'agent.start', agent);
+  const command = cfg.agent.command.replace(/^~(?=[\\/])/, os.homedir());
   const out = await new Promise<{ code: number | null; stdout: string; stderr: string }>(resolve => {
     // Windows .cmd shims need a shell; quote every arg (none contain double quotes).
-    const needsShell = process.platform === 'win32' && !/\.exe$/i.test(cfg.agent.command);
+    const needsShell = process.platform === 'win32' && !/\.exe$/i.test(command);
     const child = needsShell
-      ? spawn(`"${cfg.agent.command}"`, args.map(a => `"${a}"`), { cwd: ws, shell: true })
-      : spawn(cfg.agent.command, args, { cwd: ws });
+      ? spawn(`"${command}"`, args.map(a => `"${a}"`), { cwd: ws, shell: true })
+      : spawn(command, args, { cwd: ws });
     child.stdin.end(prompt);
     let stdout = '', stderr = '';
     child.stdout.on('data', d => { stdout += d; });

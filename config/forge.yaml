@@ -9,7 +9,7 @@ loop:
   max_queued_jobs: 3            # the engineer gets no turn while this many jobs are waiting
 
 agent:
-  command: claude               # Claude Code CLI, run headless with -p
+  command: ~/.local/bin/claude.exe   # Claude Code CLI (native installer location), run headless with -p
   max_turns: 40
   allowed_tools: ["Read", "Write", "Edit", "Glob", "Grep", "Bash(python *)", "Bash(py *)"]
   disallowed_tools: ["Edit(../config/**)", "Write(../config/**)", "Bash(git push*)", "Bash(curl *)"]
@@ -34,6 +34,11 @@ agents:
     interval_minutes: 720
     proposals: [publish_request, question, lesson]
     extra_tools: [WebSearch]
+  reporter:      # writes progress updates and page copy for the public status page (Matt approves each)
+    prompt: prompts/reporter.md
+    interval_minutes: 1440
+    proposals: [publish_request, question, lesson]
+    extra_tools: []
   researcher:    # reads papers and open-source humanoids, writes design notes the engineer uses
     prompt: prompts/researcher.md
     interval_minutes: 1440
@@ -94,6 +99,16 @@ media:
 
 notify:
   ntfy_topic_env: NTFY_TOPIC
+
+# Public status page for subscribers. Numbers come straight from the database; prose comes
+# only from updates Matt approved (`forge site approve <file>`).
+site:
+  start_date: "2026-12-11"
+  youtube_url: ""           # fill in once the channel exists
+  rebuild_minutes: 15
+  # Optional shell command run after a rebuild that changed the page, from the repo root,
+  # e.g. a git push to a GitHub Pages repo. Empty = build to site/dist only.
+  deploy_command: ""
 
 # Goal selection weights (see src/capabilities.ts rankGoals)
 weights:

@@ -8,6 +8,11 @@ import { runAgentTurn } from './agent.ts';
 import { renderTimelapse, saveFrame } from './media/timelapse.ts';
 import { writeDigest, buildDigest } from './digest.ts';
 import { notify, topicFrom } from './notify.ts';
+import { buildSite } from './site/build.ts';
+import { exec } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execAsync = promisify(exec);
 
 interface Job { id: number; name: string; file: string; status: string }
 
@@ -92,6 +97,21 @@ export class Orchestrator {
         .then(r => this.log(`${next} turn`, r.ok ? 'ok' : 'FAILED', '\n' + r.summary))
         .catch(e => this.log(`${next} error:`, e.message))
         .finally(() => { this.agentBusy = false; });
+    }
+
+    // ---- public status page ----
+    const lastSite = Number(kvGet(this.db, 'site_last') ?? 0);
+    if (Date.now() - lastSite > this.cfg.site.rebuild_minutes * 60_000) {
+      kvSet(this.db, 'site_last', String(Date.now()));
+      try {
+        const { changed } = buildSite(this.db, this.cfg);
+        if (changed && this.cfg.site.deploy_command) {
+          await execAsync(this.cfg.site.deploy_command, { cwd: p(), timeout: 5 * 60_000 });
+          logEvent(this.db, 'site.deployed');
+        }
+      } catch (e) {
+        this.log('site build/deploy failed:', (e as Error).message);
+      }
     }
 
     // ---- daily digest ----

@@ -1,34 +1,34 @@
 # Benchmark tasks: what the robot (and factory) must do for real. Coverage = share passed.
-# Grouped: the actuator, the body, home tasks a person does, factory tasks, self-manufacture.
+# group: actuator | body | home | factory | self  (used by the status page scoreboard)
 
 # The actuator and electronics
-- { id: actuator_spec, name: Actuator meets spec, spec: 15 Nm peak, <1° backlash, 30 min rated load, requires: [actuator_v1, actuator_rig] }
-- { id: own_driver, name: Own motor driver runs an actuator, spec: closed-loop over CAN, requires: [foc_driver] }
+- { id: actuator_spec, group: actuator, name: Actuator meets spec, spec: "15 Nm peak, <1° backlash, 30 min rated load", requires: [actuator_v1, actuator_rig] }
+- { id: own_driver, group: actuator, name: Own motor driver runs an actuator, spec: closed-loop over CAN, requires: [foc_driver] }
 
 # The body
-- { id: stand, name: Stand for one minute, spec: on tether, no hands, requires: [legs_tethered] }
-- { id: walk_10m, name: Walk 10 m, spec: untethered, flat floor, requires: [untethered_walking] }
-- { id: push_recovery, name: Recover from a push, spec: 20 N shove from the side, requires: [untethered_walking] }
-- { id: stairs, name: Climb a step, spec: 15 cm step, up and down, requires: [untethered_walking, perception] }
-- { id: carry_box, name: Carry a box across a room, spec: 5 kg, 5 m, requires: [untethered_walking, hands] }
+- { id: stand, group: body, name: Stand for one minute, spec: "on tether, no hands", requires: [legs_tethered] }
+- { id: walk_10m, group: body, name: Walk 10 m, spec: "untethered, flat floor", requires: [untethered_walking] }
+- { id: push_recovery, group: body, name: Recover from a push, spec: 20 N shove from the side, requires: [untethered_walking] }
+- { id: stairs, group: body, name: Climb a step, spec: "15 cm step, up and down", requires: [untethered_walking, perception] }
+- { id: carry_box, group: body, name: Carry a box across a room, spec: "5 kg, 5 m", requires: [untethered_walking, hands] }
 
 # Home tasks a person does
-- { id: open_door, name: Open a door and walk through, spec: lever handle, requires: [home_tasks] }
-- { id: wipe_table, name: Wipe a table, spec: covers 90% of the surface, requires: [learned_skills] }
-- { id: load_dishwasher, name: Load a dishwasher, spec: 10 items, nothing broken, requires: [home_tasks] }
-- { id: fold_laundry, name: Fold laundry, spec: 5 T-shirts folded and stacked, requires: [home_tasks] }
-- { id: tidy_room, name: Tidy a room, spec: 15 items put away in the right places, requires: [home_tasks, perception] }
-- { id: groceries, name: Unpack groceries, spec: bag to fridge and shelves, requires: [home_tasks] }
-- { id: fetch, name: Fetch an object on request, spec: "spoken request, 3 rooms", requires: [home_tasks, perception] }
-- { id: conversation_task, name: Do a multi-step task from conversation, spec: "\"I'm cooking pasta, set the table for two\" → asks a clarifying question, does it", requires: [robot_brain, home_tasks] }
-- { id: novel_task, name: Do a task it was never trained on, spec: plans it from existing skills, 5 new tasks, 3 succeed, requires: [robot_brain] }
+- { id: open_door, group: home, name: Open a door and walk through, spec: lever handle, requires: [home_tasks] }
+- { id: wipe_table, group: home, name: Wipe a table, spec: covers 90% of the surface, requires: [learned_skills] }
+- { id: load_dishwasher, group: home, name: Load a dishwasher, spec: "10 items, nothing broken", requires: [home_tasks] }
+- { id: fold_laundry, group: home, name: Fold laundry, spec: 5 T-shirts folded and stacked, requires: [home_tasks] }
+- { id: tidy_room, group: home, name: Tidy a room, spec: 15 items put away in the right places, requires: [home_tasks, perception] }
+- { id: groceries, group: home, name: Unpack groceries, spec: bag to fridge and shelves, requires: [home_tasks] }
+- { id: fetch, group: home, name: Fetch an object on request, spec: "spoken request, 3 rooms", requires: [home_tasks, perception] }
+- { id: conversation_task, group: home, name: Do a multi-step task from conversation, spec: "\"I'm cooking pasta, set the table for two\" → asks a clarifying question, does it", requires: [robot_brain, home_tasks] }
+- { id: novel_task, group: home, name: Do a task it was never trained on, spec: "plans it from existing skills, 5 new tasks, 3 succeed", requires: [robot_brain] }
 
 # Factory tasks
-- { id: pick_bin, name: Pick a part from a bin, spec: 20 varied printed parts, requires: [learned_skills] }
-- { id: clear_plate, name: Clear the A1 plate, spec: remove part, reseat plate, start next job, requires: [factory_tending] }
-- { id: swap_battery, name: Swap its own battery, spec: no human help, requires: [factory_tending, battery_power] }
+- { id: pick_bin, group: factory, name: Pick a part from a bin, spec: 20 varied printed parts, requires: [learned_skills] }
+- { id: clear_plate, group: factory, name: Clear the A1 plate, spec: "remove part, reseat plate, start next job", requires: [factory_tending] }
+- { id: swap_battery, group: factory, name: Swap its own battery, spec: no human help, requires: [factory_tending, battery_power] }
 
 # Self-manufacture
-- { id: assemble_actuator, name: Assemble an actuator, spec: passes the rig test, requires: [robot_assembly] }
-- { id: own_driver_inhouse, name: Make its own driver boards in-house, spec: 10 boards, 90% pass, requires: [smt_assembly] }
-- { id: robot_two, name: "Build robot #2", spec: walks 10 m, requires: [self_replication] }
+- { id: assemble_actuator, group: self, name: Assemble an actuator, spec: passes the rig test, requires: [robot_assembly] }
+- { id: own_driver_inhouse, group: self, name: Make its own driver boards in-house, spec: "10 boards, 90% pass", requires: [smt_assembly] }
+- { id: robot_two, group: self, name: "Build robot #2", spec: walks 10 m, requires: [self_replication] }

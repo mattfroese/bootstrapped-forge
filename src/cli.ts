@@ -27,6 +27,10 @@ const HELP = `Bootstrapped forge
   tick                       run one loop iteration and exit
   agent <name>               run one turn of engineer | quartermaster | producer | researcher now
   budget                     budget bank available right now
+  site [build]               rebuild the public status page (site/dist/index.html)
+  site drafts                list update posts the reporter drafted
+  site approve <file>        publish a drafted update on the status page
+  episode-add <url> "<title>" [date]   list a published video on the status page
   plate-clear                tell the loop the A1 plate is empty
   verify <cap> [json]        mark a capability verified (creates an episode brief)
   orders                     list orders
@@ -99,6 +103,37 @@ async function main() {
       markCapability(db, id, 'verified', args[1] ? JSON.parse(args[1]) : undefined);
       logEvent(db, 'capability.verified', id);
       console.log(`${cap.name} verified. Episode brief: ${createMilestone(db, id, cap.name)}`);
+      break;
+    }
+    case 'site': {
+      const s = await import('./site/build.ts');
+      const sub = args[0] ?? 'build';
+      if (sub === 'build') {
+        const { file, changed } = s.buildSite(db, cfg);
+        console.log(`${file}${changed ? '' : ' (no content change)'}`);
+      } else if (sub === 'drafts') {
+        const drafts = s.readUpdates(s.DRAFTS());
+        console.log(drafts.length ? drafts.map(d => `${d.file}  ${d.date}  ${d.title}`).join('\n') : 'no drafts');
+      } else if (sub === 'approve') {
+        const name = path.basename(args[1] ?? '');
+        const from = path.join(s.DRAFTS(), name);
+        if (!name || !fs.existsSync(from)) throw new Error('usage: site approve <draft file name> (see: site drafts)');
+        fs.mkdirSync(s.UPDATES(), { recursive: true });
+        fs.renameSync(from, path.join(s.UPDATES(), name));
+        logEvent(db, 'site.update.approved', name);
+        console.log(`published ${name}; ${s.buildSite(db, cfg).file} rebuilt`);
+      } else throw new Error('usage: site [build|drafts|approve <file>]');
+      break;
+    }
+    case 'episode-add': {
+      const [url, title, date] = args;
+      if (!/^https:\/\//.test(url ?? '') || !title) throw new Error('usage: episode-add <https url> "<title>" [YYYY-MM-DD]');
+      const s = await import('./site/build.ts');
+      const list = fs.existsSync(s.EPISODES()) ? JSON.parse(fs.readFileSync(s.EPISODES(), 'utf8')) : [];
+      list.push({ url, title, date: date ?? new Date().toISOString().slice(0, 10) });
+      fs.mkdirSync(path.dirname(s.EPISODES()), { recursive: true });
+      fs.writeFileSync(s.EPISODES(), JSON.stringify(list, null, 2));
+      console.log(`added; ${s.buildSite(db, cfg).file} rebuilt`);
       break;
     }
     case 'budget': {

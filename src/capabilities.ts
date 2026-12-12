@@ -15,7 +15,7 @@ export interface Capability {
   test_article?: string;
 }
 
-export interface Benchmark { id: string; name: string; spec: string; requires: string[] }
+export interface Benchmark { id: string; group?: string; name: string; spec: string; requires: string[] }
 export interface BomItem { id: string; name: string; cost: number; makeable_with: string[] | null }
 
 export interface RankedGoal {

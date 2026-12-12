@@ -66,6 +66,7 @@ export interface ForgeConfig {
   ledger: { topup_share: number };
   media: { frame_interval_seconds: number; ffmpeg: string; fps: number };
   notify: { ntfy_topic_env: string };
+  site: { start_date: string; youtube_url: string; rebuild_minutes: number; deploy_command: string };
   weights: Weights;
 }
 

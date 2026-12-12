@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bootstrapped — live progress</title>
+<meta name="description" content="An AI is building a humanoid robot that can build itself, starting from one 3D printer and $100 a month. Live scoreboard, roadmap and spending.">
+<meta property="og:title" content="Bootstrapped — day 1">
+<meta property="og:description" content="0/22 tasks passed · 0% self-made · 1/27 steps done">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0e0f0d; --panel: #171915; --panel-2: #1f221c; --line: #2b2f27;
+  --text: #ecebe4; --muted: #9a9b90; --accent: #ff6b1a; --accent-soft: rgba(255,107,26,.14);
+  --ok: #7ad17a; --ok-soft: rgba(122,209,122,.13); --now: #ffc23d;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f4f2ec; --panel: #ffffff; --panel-2: #f0eee6; --line: #dedbd0;
+    --text: #1b1c18; --muted: #66675d; --accent: #e0560c; --accent-soft: rgba(224,86,12,.10);
+    --ok: #2f8f3a; --ok-soft: rgba(47,143,58,.10); --now: #b07800;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 16px/1.55 "Space Grotesk", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+.mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+header { padding: 40px 0 24px; border-bottom: 1px solid var(--line); }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.brand { font-weight: 700; letter-spacing: .22em; font-size: 14px; }
+.brand span { color: var(--accent); }
+.day { font-family: "JetBrains Mono", monospace; font-size: 13px; color: var(--muted); }
+h1 { font-size: clamp(30px, 6vw, 54px); line-height: 1.05; margin: 28px 0 12px; letter-spacing: -.02em; max-width: 16ch; }
+.lede { color: var(--muted); max-width: 60ch; margin: 0 0 22px; font-size: 18px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: #fff; text-decoration: none;
+  padding: 11px 18px; border-radius: 999px; font-weight: 700; font-size: 15px; }
+.btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 28px 0 8px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.stat-value { font: 700 34px/1 "JetBrains Mono", monospace; letter-spacing: -.03em; }
+.stat-label { margin-top: 8px; font-weight: 700; font-size: 14px; }
+.stat-sub { color: var(--muted); font-size: 13px; }
+section { padding: 36px 0; border-bottom: 1px solid var(--line); }
+h2 { font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; font-weight: 500; }
+.focus { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius); padding: 18px 20px; }
+.focus .tag { font: 700 12px "JetBrains Mono", monospace; color: var(--accent); letter-spacing: .1em; }
+.focus h3 { margin: 6px 0 4px; font-size: 22px; }
+.focus p { margin: 0; color: var(--muted); }
+.road { display: grid; gap: 10px; }
+.stage { display: grid; grid-template-columns: 74px 1fr; gap: 12px; align-items: start; }
+.stage-n { font: 700 12px "JetBrains Mono", monospace; color: var(--muted); padding-top: 9px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 7px 11px; font-size: 14px; }
+.chip.done { border-color: var(--ok); background: var(--ok-soft); }
+.chip.now { border-color: var(--now); }
+.chip b { font: 700 11px "JetBrains Mono", monospace; margin-right: 6px; color: var(--muted); }
+.chip.done b { color: var(--ok); } .chip.now b { color: var(--now); }
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; align-items: start; }
+.group { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.group h3 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; }
+.group h3 span { font: 400 13px "JetBrains Mono", monospace; color: var(--muted); }
+.task { display: flex; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line); font-size: 14px; }
+.task:first-of-type { border-top: 0; }
+.tick { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2px solid var(--line); margin-top: 2px; }
+.task.pass .tick { background: var(--ok); border-color: var(--ok); }
+.task small { display: block; color: var(--muted); font-size: 12px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+.rows { display: grid; gap: 0; }
+.row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.row:first-child { border-top: 0; }
+.row .mono { white-space: nowrap; }
+.bar { height: 8px; background: var(--panel-2); border-radius: 99px; overflow: hidden; margin: 12px 0 4px; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.photo { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 10px; display: block; background: var(--panel-2); }
+.empty { color: var(--muted); font-size: 14px; }
+.pill { font: 700 11px "JetBrains Mono", monospace; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); text-transform: uppercase; }
+.pill.done { color: var(--ok); border-color: var(--ok); } .pill.failed { color: var(--accent); border-color: var(--accent); }
+.pill.running { color: var(--now); border-color: var(--now); }
+.update { padding: 18px 0; border-top: 1px solid var(--line); }
+.update:first-of-type { border-top: 0; padding-top: 0; }
+.update time { font: 12px "JetBrains Mono", monospace; color: var(--muted); }
+.update h3 { margin: 4px 0 8px; font-size: 20px; }
+.update h4, .update h5 { margin: 14px 0 6px; }
+.update p, .update li { color: var(--text); }
+.update code { font-family: "JetBrains Mono", monospace; font-size: .9em; background: var(--panel-2); padding: 1px 5px; border-radius: 5px; }
+details summary { cursor: pointer; color: var(--accent); font-weight: 700; margin-top: 6px; }
+footer { padding: 30px 0 50px; color: var(--muted); font-size: 13px; }
+@media (max-width: 760px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .two { grid-template-columns: 1fr; }
+  .stage { grid-template-columns: 1fr; gap: 6px; }
+  .stage-n { padding-top: 0; }
+  .stat-value { font-size: 28px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">BOOT<span>STRAPPED</span></div>
+      <div class="day">DAY 1 · UPDATED 2026-12-12 04:49 UTC</div>
+    </div>
+    <h1>An AI is building a robot that can build itself.</h1>
+    <p class="lede">It started with one 3D printer and $100 a month. The goal: a walking humanoid with a language-model brain that does real tasks at home and in the workshop, and builds the next robot itself. This page updates itself from the factory's database.</p>
+    <div class="top" style="justify-content:flex-start">
+      <span class="btn ghost">YouTube channel coming soon</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="stat-value">0<span style="color:var(--muted);font-size:.55em">/22</span></div><div class="stat-label">Tasks passed</div><div class="stat-sub">stand, walk, dishes, laundry, build robot #2…</div></div>
+      <div class="stat"><div class="stat-value">0%</div><div class="stat-label">Self-made</div><div class="stat-sub">of its own parts (max 44%)</div></div>
+      <div class="stat"><div class="stat-value">1<span style="color:var(--muted);font-size:.55em">/27</span></div><div class="stat-label">Steps done</div><div class="stat-sub">on the road to robot #2</div></div>
+      <div class="stat"><div class="stat-value">$0</div><div class="stat-label">Spent so far</div><div class="stat-sub">0% paid back by the channel</div></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section>
+    <h2>Working on now</h2>
+    <div class="focus"><div class="tag">STEP 0 · UP NEXT</div><h3>Print queue driven over LAN (MQTT + FTP), camera frames, plug power control</h3><p>Done when: 3 consecutive jobs started, monitored and finished by forge with frames captured</p></div>
+  </section>
+
+  <section>
+    <h2>The scoreboard</h2>
+    <div class="board">
+      <div class="group"><h3>The actuator <span>0/2</span></h3><div class="task"><div class="tick" aria-label="not yet"></div><div>Actuator meets spec<small>15 Nm peak, &lt;1° backlash, 30 min rated load</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Own motor driver runs an actuator<small>closed-loop over CAN</small></div></div></div><div class="group"><h3>The body <span>0/5</span></h3><div class="task"><div class="tick" aria-label="not yet"></div><div>Stand for one minute<small>on tether, no hands</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Walk 10 m<small>untethered, flat floor</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Recover from a push<small>20 N shove from the side</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Climb a step<small>15 cm step, up and down</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Carry a box across a room<small>5 kg, 5 m</small></div></div></div><div class="group"><h3>Home tasks <span>0/9</span></h3><div class="task"><div class="tick" aria-label="not yet"></div><div>Open a door and walk through<small>lever handle</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Wipe a table<small>covers 90% of the surface</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Load a dishwasher<small>10 items, nothing broken</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Fold laundry<small>5 T-shirts folded and stacked</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Tidy a room<small>15 items put away in the right places</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Unpack groceries<small>bag to fridge and shelves</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Fetch an object on request<small>spoken request, 3 rooms</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Do a multi-step task from conversation<small>&quot;I&#39;m cooking pasta, set the table for two&quot; → asks a clarifying question, does it</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Do a task it was never trained on<small>plans it from existing skills, 5 new tasks, 3 succeed</small></div></div></div><div class="group"><h3>Factory tasks <span>0/3</span></h3><div class="task"><div class="tick" aria-label="not yet"></div><div>Pick a part from a bin<small>20 varied printed parts</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Clear the A1 plate<small>remove part, reseat plate, start next job</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Swap its own battery<small>no human help</small></div></div></div><div class="group"><h3>Builds itself <span>0/3</span></h3><div class="task"><div class="tick" aria-label="not yet"></div><div>Assemble an actuator<small>passes the rig test</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Make its own driver boards in-house<small>10 boards, 90% pass</small></div></div><div class="task"><div class="tick" aria-label="not yet"></div><div>Build robot #2<small>walks 10 m</small></div></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>The road to robot #2</h2>
+    <div class="road">
+      <div class="stage"><div class="stage-n">STEP 0</div><div class="chips"><span class="chip done"><b>DONE</b>FDM printing PLA/PETG/TPU</span><span class="chip next"><b>NEXT</b>Print queue driven over LAN</span></div></div><div class="stage"><div class="stage-n">STEP 1</div><div class="chips"><span class="chip next"><b>NEXT</b>Measured process database</span><span class="chip next"><b>NEXT</b>Actuator v1</span><span class="chip next"><b>NEXT</b>Actuator test rig</span><span class="chip next"><b>NEXT</b>Forge-designed PCBs fabricated + assembled by JLCPCB</span></div></div><div class="stage"><div class="stage-n">STEP 2</div><div class="chips"><span class="chip next"><b>NEXT</b>Unattended part removal</span><span class="chip next"><b>NEXT</b>Own FOC motor driver board</span><span class="chip next"><b>NEXT</b>MuJoCo model generated from CAD + measured actuator curves</span></div></div><div class="stage"><div class="stage-n">STEP 3</div><div class="chips"><span class="chip next"><b>NEXT</b>Walking policy trained in simulation</span><span class="chip next"><b>NEXT</b>Printed-frame CNC router</span></div></div><div class="stage"><div class="stage-n">STEP 4</div><div class="chips"><span class="chip next"><b>NEXT</b>Biped lower body standing and walking on a gantry tether</span><span class="chip next"><b>NEXT</b>Battery pack</span><span class="chip next"><b>NEXT</b>Enclosed CoreXY printer</span></div></div><div class="stage"><div class="stage-n">STEP 5</div><div class="chips"><span class="chip next"><b>NEXT</b>Torso, arms, head</span><span class="chip next"><b>NEXT</b>Head cameras + depth + onboard compute</span></div></div><div class="stage"><div class="stage-n">STEP 6</div><div class="chips"><span class="chip next"><b>NEXT</b>Free walking indoors without a tether</span><span class="chip next"><b>NEXT</b>Hands</span><span class="chip next"><b>NEXT</b>Teleoperation rig</span></div></div><div class="stage"><div class="stage-n">STEP 7</div><div class="chips"><span class="chip next"><b>NEXT</b>Learned manipulation skills</span><span class="chip next"><b>NEXT</b>LLM brain</span><span class="chip next"><b>NEXT</b>In-house pick-and-place</span><span class="chip next"><b>NEXT</b>Small metal lathe</span></div></div><div class="stage"><div class="stage-n">STEP 8</div><div class="chips"><span class="chip next"><b>NEXT</b>Household tasks a person does</span><span class="chip next"><b>NEXT</b>Robot runs factory stations</span></div></div><div class="stage"><div class="stage-n">STEP 9</div><div class="chips"><span class="chip next"><b>NEXT</b>Robot assembles actuators and limbs</span></div></div><div class="stage"><div class="stage-n">STEP 10</div><div class="chips"><span class="chip next"><b>NEXT</b>Robot + factory build robot #2</span></div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="two">
+      <div class="card">
+        <h2>The workshop</h2>
+        <p class="empty">Printer camera frames appear here once the first job runs.</p>
+        <div class="rows" style="margin-top:10px">
+          <p class="empty">No print jobs yet.</p>
+        </div>
+        <p class="empty mono">0 printed · 0 failed · 0 queued</p>
+      </div>
+      <div class="card">
+        <h2>The money</h2>
+        <div class="rows">
+          <div class="row"><span>Monthly budget</span><span class="mono">$100</span></div>
+          <div class="row"><span>Spent this month</span><span class="mono">$0</span></div>
+          <div class="row"><span>Channel earned this month</span><span class="mono">$0</span></div>
+          <div class="row"><span>Left in the bank</span><span class="mono">$100</span></div>
+          <div class="row"><span>Spent all time</span><span class="mono">$0</span></div>
+          <div class="row"><span>Earned all time</span><span class="mono">$0</span></div>
+        </div>
+        <div class="bar"><i style="width:0%"></i></div>
+        <p class="empty">The channel has paid for 0% of the build. Every view, sponsor and membership goes toward parts.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Updates</h2>
+    <p class="empty">The first update is coming soon.</p>
+  </section>
+
+  
+</main>
+
+<footer class="wrap">
+  <p>Numbers on this page come straight from the factory's database: nothing is typed in by hand. An AI agent team designs and runs the factory; Matt builds, films and narrates. Safety rules: the robot gets no weapons, has hardware e-stops and force limits, and spending is capped and logged.</p>
+</footer>
+</body>
+</html>
