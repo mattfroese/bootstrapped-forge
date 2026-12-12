@@ -58,12 +58,16 @@ Every number below comes from `context.json`, `config/` or the board as of 2026-
 
 [SCREEN] `Rough parts estimate for one robot: ~$9,150` → `÷ $100/month ≈ 7.5 years`.
 
-> The AI's own rough parts list for one robot comes to about nine thousand dollars. At a hundred a month, that's seven and a half years. So either this channel helps pay for it, or the AI gets very good at making parts instead of buying them. Probably both. Any money the channel earns goes into the ledger and part of it tops up the factory card, so the budget only grows if you're watching. I'll show you the books every month.
+> The AI's own rough parts list for one robot comes to about nine thousand dollars. At a hundred a month, that's seven and a half years. So either this channel helps pay for it, or the AI gets very good at making parts instead of buying them. Probably both. Half of anything the channel earns goes into the parts budget, so the budget only grows if you're watching.
+>
+> And if you want to speed it up directly, there's a Ko-fi. One hundred percent of it buys parts, on top of the hundred a month, and it never expires. Every dollar in and out shows up on a live page. Link's below. I'll show you the books every month.
+
+[SCREEN] `ko-fi.com/bootstrapped` and a quick scroll of the status page money card (mattfroese.github.io/bootstrapped).
 
 ## 3:20 The AI team (about 90 s)
 
 [A]
-> "The AI" is actually four agents. They're all Claude, from Anthropic, and they take turns, each with one job and a strict list of what it's allowed to do.
+> "The AI" is actually six agents. They're all Claude, from Anthropic, and they take turns, each with one job and a strict list of what it's allowed to do.
 
 [SCREEN] Show `workspace/board.md` full screen, then zoom on each agent's line as he introduces it. Use the README team table as a clean graphic.
 
@@ -73,7 +77,11 @@ Every number below comes from `context.json`, `config/` or the board as of 2026-
 >
 > The **researcher** reads papers and open-source robot projects (people have already built small printed humanoids) and writes design notes so we don't reinvent things badly.
 >
-> And the **producer** writes these videos. Yes, including this script. I've edited it, and I'll tell you when I disagree with it.
+> The **producer** writes these videos. Yes, including this script. I've edited it, and I'll tell you when I disagree with it.
+>
+> The **reporter** keeps a live status page up to date, and I approve every post.
+>
+> And the **analyst** grades the whole operation once a week: where are we slow, what's the bottleneck, what's working on this channel, how's the money. It reads your comments too. If you spot a flaw in the robot, say so; the good ideas get passed to the engineer.
 
 [SCREEN] Zoom on the board lines as they read today:
 - engineer: "Waiting on Matt: A1 on LAN + Developer Mode, Shelly plug, slicer profiles."
@@ -122,12 +130,14 @@ Every number below comes from `context.json`, `config/` or the board as of 2026-
 [A]
 > Next up, and it's not glamorous: getting the printer onto the network so the AI can drive it, plus a smart plug and smoke sensor so it can't burn my house down. Then a set of test prints so it learns the printer.
 >
-> After that the first real robot part: an actuator, which is a motor plus a printed gearbox. The robot needs about twenty of them. The target is fifteen newton-metres with less than a degree of slop. We'll find out how far off the first one is.
+> After that the first real robot part: an actuator, which is a motor plus a printed gearbox. The robot needs about twenty of them. The target is fifteen newton-metres with under a degree and a half of slop. That's roughly what the best printed design out there actually measured, so it's a fair fight. We'll find out how far off the first one is.
 
 ## 7:40 Close (about 20 s)
 
 [A]
 > If you want to watch an AI try to bootstrap a robot from a hundred bucks a month, and fail on camera a lot, subscribe. Every failure and every dollar goes on screen.
+>
+> Everything is open: the code, the designs, even the agents' notes are on GitHub, and the live scoreboard is linked below.
 >
 > First monthly ledger's in a few weeks. Let's see what it buys.
 
@@ -138,4 +148,5 @@ Every number below comes from `context.json`, `config/` or the board as of 2026-
 ## Notes for Matt
 - **Disclosure:** the AI-designed/AI-scripted line is said out loud at 3:20 and is in the description. Keep it.
 - **Check before filming:** if anything has been bought or the printer is on the LAN by filming day, update 1:25, 4:50 (plug B-roll) and the scoreboard. Ask me and I'll revise.
+- **Updated 2026-12-12** for six agents, Ko-fi, the status page, public code and the 1.5° actuator target. It now runs closer to 9 minutes; trim the safety section first if you want 8.
 - The "~$9,150" and "44%" figures come from `config/robot-bom.yaml` (sum of line costs; makeable lines = $4,000 of $9,150). They're the AI's rough estimates, and the script says so.
